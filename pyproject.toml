@@ -1,0 +1,23 @@
+[project]
+name = "projet-compilation-kpi-compiler"
+version = "0.1.0"
+description = "Le projet consiste à concevoir et à développer un système permettant de générer automatiquement des indicateurs clés de performance (KPI) à partir d’une base de données existante"
+readme = "README.md"
+authors = [
+    { name = "Yasser Foudil", email = "yasser201v@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = ["fastapi", "uvicorn", "pydantic"]
+
+
+[build-system]
+requires = ["setuptools>=61.3.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["contracts*", "modules*", "orchestrator*"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
