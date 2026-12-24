@@ -1,8 +1,8 @@
 from getpass import getpass
 
-from app.database import create_db_engine
-from app.explorer import explore_database
-from app.schema_builder import build_mld, save_mld
+from modules.explorer.database import create_db_engine
+from modules.explorer.explorer import explore_database
+from modules.explorer.schema_builder import build_mld, save_mld
 
 
 def main():
