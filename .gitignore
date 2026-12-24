@@ -1,13 +1,21 @@
-.idea
+# Secrets
 .env
 
-# Python-generated files
+# Environnements virtuels
+.venv/
+venv/
+
+# Python
 __pycache__/
 *.py[oc]
 build/
 dist/
-wheels/
 *.egg-info
 
-# Virtual environments
-.venv
+# Fichiers générés et archives
+output/
+*.zip
+
+# Éditeurs
+.idea/
+.vscode/

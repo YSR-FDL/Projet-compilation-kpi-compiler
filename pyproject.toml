@@ -7,7 +7,15 @@ authors = [
     { name = "Yasser Foudil", email = "yasser201v@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn", "pydantic"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "python-dotenv>=1.2.4",
+    "oracledb>=26.2.0",
+    "psycopg[binary]>=3.3.11",
+    "mysql-connector-python>=26.10.0",
+]
 
 
 [build-system]
