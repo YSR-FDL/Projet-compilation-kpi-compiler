@@ -45,9 +45,9 @@ def mock_explore(config: DbConfig) -> SchemaMetadata:
 
 # Étape 2 : semantic
 
-def _guess_role(col: Column) -> ColumnRole:
+def _guess_role(col: Column, fk_columns: set[str]) -> ColumnRole:   # ← paramètre ajouté
     """Devine un rôle à partir du type (heuristique simple, sans LLM)."""
-    if col.primary_key:
+    if col.primary_key or col.name in fk_columns:                   # ← "or ..." ajouté
         return ColumnRole.IDENTIFIER
     if col.normalized_type in (NormalizedType.DATE, NormalizedType.DATETIME):
         return ColumnRole.TEMPORAL
@@ -60,11 +60,12 @@ def mock_enrich(meta: SchemaMetadata) -> SemanticModel:
     """Annote TOUTES les tables et colonnes reçues, avec des rôles devinés."""
     tables = []
     for table in meta.tables:
+        fk_columns = {c for fk in table.foreign_keys for c in fk.columns}   # ← ICI
         columns = [
             ColumnSemantics(
                 column=col.name,
                 meaning=col.comment or f"Colonne {col.name}",
-                role=_guess_role(col),
+                role=_guess_role(col, fk_columns),                          # ← fk_columns transmis
                 confidence=0.9 if col.comment else 0.5,
             )
             for col in table.columns
