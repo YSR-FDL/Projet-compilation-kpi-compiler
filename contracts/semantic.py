@@ -6,7 +6,7 @@ Utilisé par : nl2script, compiler, ui (écran de validation).
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from contracts.schema import SchemaMetadata
 
@@ -33,7 +33,7 @@ class Annotation(BaseModel):
     meaning: str
     synonyms: list[str] = []
     confidence: float = Field(ge=0.0, le=1.0)
-    status: ValidationStatus = ValidationStatus.PENDING
+    status: ValidationStatus | None = None
 
 
 class ColumnSemantics(Annotation):
@@ -55,7 +55,18 @@ class SemanticModel(BaseModel):
     """Le MLD enrichi du sens metier"""
     mld: SchemaMetadata
     tables: list[TableSemantics] = []
-    threshold: float = Field(default=0.7 ,ge=0.0, le=1.0)
+    threshold: float = Field(default=0.7 ,ge=0.0, le=1.0) # applique une seule fois a la creation
+
+    @model_validator(mode="after")
+    def apply_threshold(self) -> "SemanticModel":
+        """Décide le statut des éléments qui n'en ont pas encore."""
+        for table in self.tables:
+            for ann in [table, *table.columns]:
+                if ann.status is None:
+                    ann.status = (ValidationStatus.AUTO
+                            if ann.confidence >= self.threshold
+                            else ValidationStatus.PENDING)
+        return self
 
     def get_table(self, table_name: str) -> TableSemantics | None:
         for table in self.tables:
