@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ask, getHealth, getSemantic } from "./api/client";
+import {
+  ask,
+  getHealth,
+  getValidations,
+  resetAllValidations,
+  resetValidation,
+  saveValidation,
+  type ValidationState,
+} from "./api/client";
 import type { ApiConnectionStatus } from "./components/AppShell";
 import AppShell from "./components/AppShell";
 import CompilationView from "./components/CompilationView";
@@ -22,7 +30,6 @@ import type {
 } from "./types/ui";
 
 const HISTORY_STORAGE_KEY = "kpi-compiler.history.v1";
-const VALIDATIONS_STORAGE_KEY = "kpi-compiler.validations.v1";
 const BG_PAUSED_STORAGE_KEY = "kpi-compiler.bg-paused.v1";
 const MAX_HISTORY_ENTRIES = 50;
 
@@ -42,8 +49,22 @@ function isHistoryEntryArray(value: unknown): value is HistoryEntry[] {
   );
 }
 
-function isValidationMap(value: unknown): value is ValidationMap {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/** Indexe les décisions du serveur par cible ("emp" ou "emp.sal"). */
+function toValidationMap(
+  decisions: ValidationState["decisions"],
+): ValidationMap {
+  return Object.fromEntries(
+    decisions.map((d) => [
+      d.target,
+      {
+        meaning: d.meaning,
+        role: d.role ?? undefined,
+        synonyms: d.synonyms,
+        status: d.status === "corrected" ? "corrected" : "validated",
+        updatedAt: d.updated_at,
+      },
+    ]),
+  );
 }
 
 function isBoolean(value: unknown): value is boolean {
@@ -148,11 +169,8 @@ export default function App() {
     [],
     isHistoryEntryArray,
   );
-  const [validations, setValidations] = useLocalStorage<ValidationMap>(
-    VALIDATIONS_STORAGE_KEY,
-    {},
-    isValidationMap,
-  );
+  const [validations, setValidations] = useState<ValidationMap>({});
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const [activeView, setActiveView] = useState<ViewId>("ask");
   const [question, setQuestion] = useState<string>("");
@@ -174,6 +192,12 @@ export default function App() {
     string | null
   >(null);
 
+  /** Le serveur est la seule source de vérité : on remplace tout d'un coup. */
+  const applyValidationState = useCallback((state: ValidationState) => {
+    setSemantic(state.semantic);
+    setValidations(toValidationMap(state.decisions));
+  }, []);
+
   const fetchBackendData = useCallback(async () => {
     setHealthChecking(true);
     setSemanticLoading(true);
@@ -181,7 +205,7 @@ export default function App() {
 
     const [healthOutcome, semanticOutcome] = await Promise.allSettled([
       getHealth(),
-      getSemantic(),
+      getValidations(),
     ]);
 
     if (healthOutcome.status === "fulfilled") {
@@ -194,7 +218,7 @@ export default function App() {
     setHealthChecking(false);
 
     if (semanticOutcome.status === "fulfilled") {
-      setSemantic(semanticOutcome.value);
+      applyValidationState(semanticOutcome.value);
       setSemanticError(null);
     } else {
       setSemanticError(
@@ -205,7 +229,7 @@ export default function App() {
       );
     }
     setSemanticLoading(false);
-  }, []);
+  }, [applyValidationState]);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,7 +237,7 @@ export default function App() {
     const loadInitial = async () => {
       const [healthOutcome, semanticOutcome] = await Promise.allSettled([
         getHealth(),
-        getSemantic(),
+        getValidations(),
       ]);
 
       if (cancelled) {
@@ -230,7 +254,7 @@ export default function App() {
       setHealthChecking(false);
 
       if (semanticOutcome.status === "fulfilled") {
-        setSemantic(semanticOutcome.value);
+        applyValidationState(semanticOutcome.value);
         setSemanticError(null);
       } else {
         setSemanticError(
@@ -248,7 +272,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyValidationState]);
 
   const handleAsk = useCallback(
     async (rawQuestion: string) => {
@@ -337,30 +361,44 @@ export default function App() {
     setActiveEntryId(null);
   }, [setHistory]);
 
+  const runValidation = useCallback(
+    async (action: () => Promise<ValidationState>) => {
+      setValidationError(null);
+      try {
+        applyValidationState(await action());
+      } catch (err) {
+        setValidationError(
+          describeError(err, "La décision n'a pas pu être enregistrée."),
+        );
+      }
+    },
+    [applyValidationState],
+  );
+
   const handleSaveOverride = useCallback(
     (key: string, override: ValidationOverride) => {
-      setValidations((prev) => ({ ...prev, [key]: override }));
+      void runValidation(() =>
+        saveValidation({
+          target: key,
+          meaning: override.meaning,
+          role: override.role,
+          synonyms: override.synonyms,
+        }),
+      );
     },
-    [setValidations],
+    [runValidation],
   );
 
   const handleResetOverride = useCallback(
     (key: string) => {
-      setValidations((prev) => {
-        if (!(key in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
+      void runValidation(() => resetValidation(key));
     },
-    [setValidations],
+    [runValidation],
   );
 
   const handleResetAllOverrides = useCallback(() => {
-    setValidations({});
-  }, [setValidations]);
+    void runValidation(resetAllValidations);
+  }, [runValidation]);
 
   const handleGoToValidation = useCallback((tableName?: string) => {
     setValidationTableFilter(tableName ?? null);
@@ -570,6 +608,15 @@ export default function App() {
           }}
           onGoToValidation={handleGoToValidation}
         />
+      ) : null}
+
+      {activeView === "validation" && validationError ? (
+        <div className="alert-banner" role="alert">
+          <div className="stack-sm min-w-0" style={{ flex: 1 }}>
+            <strong>Décision non enregistrée</strong>
+            <p>{validationError}</p>
+          </div>
+        </div>
       ) : null}
 
       {activeView === "validation" ? (

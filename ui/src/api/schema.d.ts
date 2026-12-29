@@ -44,6 +44,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/validations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Validations
+         * @description Le modèle final et les décisions humaines enregistrées.
+         */
+        get: operations["get_validations_validations_get"];
+        /**
+         * Save Validation
+         * @description Valide ou corrige le sens d'une table ou d'une colonne.
+         */
+        put: operations["save_validation_validations_put"];
+        post?: never;
+        /**
+         * Reset All Validations
+         * @description Annule toutes les décisions prises sur la base courante.
+         */
+        delete: operations["reset_all_validations_validations_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/validations/{target}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Reset Validation
+         * @description Annule une décision : on revient à l'analyse du LLM.
+         */
+        delete: operations["reset_validation_validations__target__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ask": {
         parameters: {
             query?: never;
@@ -315,6 +363,28 @@ export interface components {
             /** Columns */
             columns: string[];
         };
+        /**
+         * ValidationDecision
+         * @description Une décision enregistrée : le serveur ajoute le statut et la date.
+         */
+        ValidationDecision: {
+            /** Target */
+            target: string;
+            /** Meaning */
+            meaning: string;
+            role?: components["schemas"]["ColumnRole"] | null;
+            /**
+             * Synonyms
+             * @default []
+             */
+            synonyms: string[];
+            status: components["schemas"]["ValidationStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -327,6 +397,31 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * ValidationRequest
+         * @description Ce que l'humain a décidé pour une table ("emp") ou une colonne ("emp.sal").
+         */
+        ValidationRequest: {
+            /** Target */
+            target: string;
+            /** Meaning */
+            meaning: string;
+            role?: components["schemas"]["ColumnRole"] | null;
+            /**
+             * Synonyms
+             * @default []
+             */
+            synonyms: string[];
+        };
+        /**
+         * ValidationState
+         * @description L'état complet après une décision : l'interface remplace le sien.
+         */
+        ValidationState: {
+            semantic: components["schemas"]["SemanticModel"];
+            /** Decisions */
+            decisions: components["schemas"]["ValidationDecision"][];
         };
         /**
          * ValidationStatus
@@ -379,6 +474,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SemanticModel"];
+                };
+            };
+        };
+    };
+    get_validations_validations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationState"];
+                };
+            };
+        };
+    };
+    save_validation_validations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_all_validations_validations_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationState"];
+                };
+            };
+        };
+    };
+    reset_validation_validations__target__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
