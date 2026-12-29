@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useUrlParam } from "../hooks/useUrlParam";
 import type { HistoryEntry, KpiResult } from "../types/ui";
+import SegmentedTabs from "./SegmentedTabs";
 import "./DataViews.css";
 
 const HISTORY_PAGE_SIZE = 10;
@@ -164,33 +165,16 @@ export default function HistoryView({
           )}
         </div>
 
-        <div
-          className="chip-list"
-          role="group"
-          aria-label="Filtrer par statut"
-        >
-          {(
-            [
-              { value: "all", label: "Tous", count: counts.all },
-              { value: "success", label: "Succès", count: counts.success },
-              { value: "error", label: "Erreurs", count: counts.error },
-            ] as { value: StatusFilter; label: string; count: number }[]
-          ).map((opt) => {
-            const active = statusFilter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                className={`chip dv-chip-compact${active ? " is-active" : ""}`}
-                aria-pressed={active}
-                onClick={() => setStatusFilter(opt.value)}
-              >
-                <span>{opt.label}</span>
-                <span className="dv-chip-count">{opt.count}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs<StatusFilter>
+          ariaLabel="Filtrer par statut"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "Tous", count: counts.all },
+            { value: "success", label: "Succès", count: counts.success },
+            { value: "error", label: "Erreurs", count: counts.error },
+          ]}
+        />
 
         {entries.length > 0 && (
           <div className="dv-toolbar-spacer">

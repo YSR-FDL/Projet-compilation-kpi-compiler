@@ -16,6 +16,7 @@ import KpiView from "./components/KpiView";
 import QuestionForm from "./components/QuestionForm";
 import SchemaView from "./components/SchemaView";
 import ValidationView from "./components/ValidationView";
+import "./components/UiverseElements.css";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useTheme } from "./hooks/useTheme";
 import { useUrlParam } from "./hooks/useUrlParam";

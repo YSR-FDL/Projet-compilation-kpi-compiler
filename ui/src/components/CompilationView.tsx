@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AskResult, CompileMessage, CompilePhase } from "../types/ui";
 import { PHASE_LABELS } from "../utils/labels";
 import AstTree from "./AstTree";
+import SegmentedTabs from "./SegmentedTabs";
 import "./CoreViews.css";
 
 export type CompilationViewProps = {
@@ -534,51 +535,17 @@ export default function CompilationView({
           )}
 
           <div className="comp-tabs-bar">
-            <div
-              className="segmented comp-tabs"
-              role="tablist"
-              aria-label="Artefacts de compilation"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "code"}
-                className={
-                  activeTab === "code"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectTab("code")}
-              >
-                SQL &amp; DSL
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "tokens"}
-                className={
-                  activeTab === "tokens"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectTab("tokens")}
-              >
-                Tokens
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "ast"}
-                className={
-                  activeTab === "ast"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectTab("ast")}
-              >
-                AST
-              </button>
-            </div>
+            <SegmentedTabs<DrawerTab>
+              ariaLabel="Artefacts de compilation"
+              value={activeTab}
+              onChange={selectTab}
+              fullWidth
+              options={[
+                { value: "code", label: "SQL & DSL" },
+                { value: "tokens", label: "Tokens" },
+                { value: "ast", label: "AST" },
+              ]}
+            />
           </div>
 
           <div ref={bodyScrollRef} className="pane-scroll comp-body">

@@ -770,7 +770,7 @@ svg {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
 }
 
 .view-stage {
@@ -778,8 +778,8 @@ svg {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-4);
+  overflow: visible;
 }
 
 .ui-icon {
@@ -817,8 +817,8 @@ svg {
 
   .app-content {
     overflow-y: auto;
-    padding: var(--space-3) var(--space-3)
-      calc(var(--mobile-nav-height) + var(--space-4));
+    padding: var(--space-4) var(--space-4)
+      calc(var(--mobile-nav-height) + var(--space-5));
   }
 
   .view-stage {
@@ -912,8 +912,8 @@ svg {
   flex: 1;
   min-height: 0;
   display: grid;
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-5);
+  overflow: visible;
 }
 
 .split-pane {
@@ -921,8 +921,8 @@ svg {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-5);
+  overflow: visible;
 }
 
 .split-pane-wide {
@@ -930,8 +930,8 @@ svg {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-5);
+  overflow: visible;
 }
 
 /* Home workspace: KPI stage + optional side-by-side retractable Compilation panel */
@@ -940,8 +940,8 @@ svg {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-5);
+  overflow: visible;
 }
 
 .home-workspace.has-drawer {
@@ -953,8 +953,8 @@ svg {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: var(--space-4);
+  overflow: visible;
 }
 
 .compilation-drawer {

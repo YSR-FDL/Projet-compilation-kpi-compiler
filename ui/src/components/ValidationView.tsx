@@ -17,6 +17,7 @@ import type {
   ValidationOverride,
   ValidationStatus,
 } from "../types/ui";
+import SegmentedTabs from "./SegmentedTabs";
 import "./DataViews.css";
 
 const LIST_PAGE_SIZE = 10;
@@ -694,36 +695,17 @@ export default function ValidationView({
     <section className="view-stage" aria-label="Validation sémantique">
       {/* Compact Single Toolbar */}
       <div className="toolbar-row">
-        <div
-          className="segmented dv-segmented-compact"
-          role="tablist"
-          aria-label="Filtrer par statut"
-        >
-          {(
-            [
-              { id: "pending", label: "À valider", count: tabCounts.pending },
-              { id: "all", label: "Tous", count: tabCounts.all },
-              { id: "reviewed", label: "Validés", count: tabCounts.reviewed },
-              { id: "auto", label: "Auto", count: tabCounts.auto },
-            ] as { id: StatusFilter; label: string; count: number }[]
-          ).map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`segmented-item${active ? " is-active" : ""}`}
-                onClick={() => setStatusFilter(tab.id)}
-              >
-                <span>
-                  {tab.label} ({tab.count})
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs<StatusFilter>
+          ariaLabel="Filtrer par statut"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "pending", label: "À valider", count: tabCounts.pending },
+            { value: "all", label: "Tous", count: tabCounts.all },
+            { value: "reviewed", label: "Validés", count: tabCounts.reviewed },
+            { value: "auto", label: "Auto", count: tabCounts.auto },
+          ]}
+        />
 
         <div className={`dv-search${searchQuery ? " has-value" : ""}`}>
           <input

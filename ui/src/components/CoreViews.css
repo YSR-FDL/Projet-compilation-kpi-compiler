@@ -102,9 +102,15 @@
 .kpi-header-left {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
   flex: 1 1 200px;
+}
+
+.kpi-header-left .section-meta {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .kpi-title {

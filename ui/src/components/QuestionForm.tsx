@@ -1,4 +1,8 @@
-import { useRef, useState, type FormEvent } from "react";
+/*
+ * Home question input adapted from Uiverse.io by Lakshay-art - https://uiverse.io/Lakshay-art/curvy-earwig-22
+ * MIT License, Copyright (c) Lakshay-art (Lakshay Gupta)
+ */
+import { useId, useRef, useState, type FormEvent } from "react";
 import "./CoreViews.css";
 
 export type QuestionFormProps = {
@@ -26,9 +30,11 @@ export default function QuestionForm({
 }: QuestionFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [tooShortWarning, setTooShortWarning] = useState(false);
+  const svgUid = useId().replace(/:/g, "");
 
   const trimmed = value.trim();
   const canSubmit = !loading && trimmed.length >= MIN_QUESTION_LENGTH;
+  const showClear = value.length > 0 && !loading;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,46 +71,134 @@ export default function QuestionForm({
         )}
 
         <form
-          className="prompt-bar"
+          className="uiv-poda"
           onSubmit={handleSubmit}
           role="search"
           aria-label="Poser une question"
         >
-          <label htmlFor="kpi-question-input" className="sr-only">
-            Question
-          </label>
-          <input
-            ref={inputRef}
-            id="kpi-question-input"
-            type="text"
-            className="prompt-bar-input"
-            value={value}
-            onChange={(e) => handleInputChange(e.target.value)}
-            placeholder="Ex. : salaire moyen par département"
-            disabled={loading}
-            autoComplete="off"
-            aria-invalid={tooShortWarning || undefined}
-            aria-describedby={tooShortWarning ? "kpi-question-hint" : undefined}
-          />
+          <div className="uiv-poda-glow" aria-hidden="true" />
+          <div className="uiv-poda-dark-border" aria-hidden="true" />
+          <div className="uiv-poda-dark-border" aria-hidden="true" />
+          <div className="uiv-poda-dark-border" aria-hidden="true" />
+          <div className="uiv-poda-white" aria-hidden="true" />
+          <div className="uiv-poda-border" aria-hidden="true" />
 
-          {value.length > 0 && !loading && (
-            <button
-              type="button"
-              className="text-btn qf-clear-btn"
-              onClick={handleClear}
-            >
-              Effacer
-            </button>
-          )}
-
-          <button
-            type="submit"
-            className="btn btn-primary prompt-bar-submit qf-submit"
-            disabled={!canSubmit}
-            aria-busy={loading}
+          <div
+            className={
+              showClear ? "uiv-poda-main has-clear" : "uiv-poda-main"
+            }
           >
-            {loading ? "Calcul…" : "Calculer"}
-          </button>
+            <label htmlFor="kpi-question-input" className="sr-only">
+              Question
+            </label>
+
+            <span className="uiv-poda-search-icon" aria-hidden="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                fill="none"
+              >
+                <defs>
+                  <linearGradient
+                    gradientTransform="rotate(50)"
+                    id={`uiv-search-${svgUid}`}
+                  >
+                    <stop stopColor="var(--accent-text)" offset="0%" />
+                    <stop stopColor="var(--accent)" offset="100%" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  stroke={`url(#uiv-search-${svgUid})`}
+                  r="8"
+                  cy="11"
+                  cx="11"
+                />
+                <line
+                  stroke={`url(#uiv-search-${svgUid})`}
+                  y2="16.65"
+                  y1="22"
+                  x2="16.65"
+                  x1="22"
+                />
+              </svg>
+            </span>
+
+            <input
+              ref={inputRef}
+              id="kpi-question-input"
+              type="text"
+              className="uiv-poda-input"
+              value={value}
+              onChange={(e) => handleInputChange(e.target.value)}
+              placeholder="Ex. : salaire moyen par département"
+              disabled={loading}
+              autoComplete="off"
+              aria-invalid={tooShortWarning || undefined}
+              aria-describedby={
+                tooShortWarning ? "kpi-question-hint" : undefined
+              }
+            />
+
+            <div className="uiv-poda-accent-mask" aria-hidden="true" />
+
+            {showClear && (
+              <button
+                type="button"
+                className="text-btn qf-clear-btn uiv-poda-clear"
+                onClick={handleClear}
+              >
+                Effacer
+              </button>
+            )}
+
+            <div className="uiv-poda-action-wrap">
+              <div className="uiv-poda-action-border" aria-hidden="true" />
+              <button
+                type="submit"
+                className="uiv-poda-action-btn"
+                disabled={!canSubmit}
+                aria-busy={loading}
+                aria-label={loading ? "Calcul en cours" : "Calculer"}
+                title={loading ? "Calcul en cours" : "Calculer"}
+              >
+                {loading ? (
+                  <svg
+                    className="icon-spin"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3a9 9 0 1 0 9 9" />
+                  </svg>
+                ) : (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14" />
+                    <path d="m13 6 6 6-6 6" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
         </form>
 
         {tooShortWarning && (

@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import type { KpiResult } from "../types/ui";
+import SegmentedTabs from "./SegmentedTabs";
 import "./CoreViews.css";
 
 const TABLE_PAGE_SIZE = 10;
@@ -724,51 +725,16 @@ export default function KpiView({
 
         <div className="toolbar-row kpi-toolbar">
           {canRenderChart && (
-            <div
-              className="segmented"
-              role="tablist"
-              aria-label="Mode d'affichage"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={displayMode === "chart"}
-                className={
-                  displayMode === "chart"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectDisplayMode("chart")}
-              >
-                Graphique
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={displayMode === "table"}
-                className={
-                  displayMode === "table"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectDisplayMode("table")}
-              >
-                Tableau
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={displayMode === "mixed"}
-                className={
-                  displayMode === "mixed"
-                    ? "segmented-item is-active"
-                    : "segmented-item"
-                }
-                onClick={() => selectDisplayMode("mixed")}
-              >
-                Mixte
-              </button>
-            </div>
+            <SegmentedTabs<DisplayMode>
+              ariaLabel="Mode d'affichage"
+              value={displayMode}
+              onChange={selectDisplayMode}
+              options={[
+                { value: "chart", label: "Graphique" },
+                { value: "table", label: "Tableau" },
+                { value: "mixed", label: "Mixte" },
+              ]}
+            />
           )}
 
           {kpi.sql && (
