@@ -1,10 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ui</title>
+    <meta
+      name="description"
+      content="Traduisez vos questions métier en indicateurs KPI vérifiables : script DSL, compilation, SQL et visualisation."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E.bg%7Bfill:%23fcfbf8;stroke:%2316181a;stroke-opacity:.14%7D.b%7Bfill:%230f766e%7D.l%7Bstroke:%230f766e%7D@media(prefers-color-scheme:dark)%7B.bg%7Bfill:%2317191b;stroke:%23ffffff;stroke-opacity:.14%7D.b%7Bfill:%232dd4bf%7D.l%7Bstroke:%232dd4bf%7D%7D%3C/style%3E%3Crect class='bg' x='1.5' y='1.5' width='29' height='29' rx='7' stroke-width='1.5'/%3E%3Crect class='b' x='7' y='19' width='3.5' height='6' rx='1' opacity='.45'/%3E%3Crect class='b' x='13.25' y='14.5' width='3.5' height='10.5' rx='1' opacity='.72'/%3E%3Crect class='b' x='19.5' y='10' width='3.5' height='15' rx='1'/%3E%3Cpath class='l' d='M7.5 14.5 14 10.5 23.5 7' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <title>KPI Compiler — Indicateurs par langage naturel</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("kpi-compiler-theme");
+          if (saved === "dark" || saved === "light") {
+            document.documentElement.setAttribute("data-theme", saved);
+          } else if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            document.documentElement.setAttribute("data-theme", "dark");
+          }
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

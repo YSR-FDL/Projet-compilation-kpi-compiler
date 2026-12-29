@@ -1,0 +1,932 @@
+/* ==========================================================================
+   BackgroundCanvas — Ambient Analytical Drafting & Living Telemetry Layer
+   Pure CSS/SVG (stroke-dashoffset, transform, opacity only).
+   Zero JS animation loops, zero layout thrashing, reduced-motion compliant.
+   ========================================================================== */
+
+.bg-canvas {
+  --bgc-stroke-primary: var(--bg-stroke-primary, var(--accent, #0f766e));
+  --bgc-stroke-secondary: var(--bg-stroke-secondary, var(--text-muted, #64748b));
+  --bgc-grid-line: var(--bg-grid-line, rgba(15, 23, 42, 0.06));
+  --bgc-node-fill: var(--bg-canvas, #fafaf8);
+
+  /* Calibrated opacity palette for light surfaces (reads cleanly through the 4px frosted veil) */
+  --bgc-opacity-primary: 0.23;
+  --bgc-opacity-secondary: 0.18;
+  --bgc-opacity-subtle: 0.13;
+  --bgc-opacity-area: 0.18;
+  --bgc-opacity-bar-accent: 0.22;
+  --bgc-opacity-bar-muted: 0.15;
+  --bgc-opacity-grid: 0.9;
+
+  /* Radial frosted veil separating animated KPI graphics from foreground UI */
+  --bgc-veil-center: var(--bg-veil, rgba(247, 246, 242, 0.42));
+  --bgc-veil-mid: rgba(247, 246, 242, 0.24);
+  --bgc-veil-edge: rgba(247, 246, 242, 0.08);
+
+  /* Easing curve aligned with ui-animation Enter curve */
+  --bgc-ease-draw: var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
+
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  contain: layout style;
+}
+
+/* Slightly more present (still calm & legible) intensity option */
+.bg-canvas[data-intensity="calm"] {
+  --bgc-opacity-primary: 0.27;
+  --bgc-opacity-secondary: 0.21;
+  --bgc-opacity-subtle: 0.155;
+  --bgc-opacity-area: 0.21;
+  --bgc-opacity-bar-accent: 0.25;
+  --bgc-opacity-bar-muted: 0.175;
+}
+
+/* Dark theme adaptation: subtly luminous lines with crisp readability through the veil */
+[data-theme="dark"] .bg-canvas {
+  --bgc-grid-line: var(--bg-grid-line, rgba(226, 232, 240, 0.065));
+  --bgc-node-fill: var(--bg-canvas, #0d1317);
+  --bgc-opacity-primary: 0.27;
+  --bgc-opacity-secondary: 0.21;
+  --bgc-opacity-subtle: 0.15;
+  --bgc-opacity-area: 0.21;
+  --bgc-opacity-bar-accent: 0.26;
+  --bgc-opacity-bar-muted: 0.18;
+
+  --bgc-veil-center: var(--bg-veil, rgba(14, 17, 20, 0.46));
+  --bgc-veil-mid: rgba(14, 17, 20, 0.28);
+  --bgc-veil-edge: rgba(14, 17, 20, 0.12);
+}
+
+[data-theme="dark"] .bg-canvas[data-intensity="calm"] {
+  --bgc-opacity-primary: 0.31;
+  --bgc-opacity-secondary: 0.24;
+  --bgc-opacity-subtle: 0.175;
+  --bgc-opacity-area: 0.24;
+  --bgc-opacity-bar-accent: 0.29;
+  --bgc-opacity-bar-muted: 0.2;
+}
+
+.bg-canvas__svg {
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Dedicated optical frosted blur veil above the SVG animations and below .app-shell */
+.bg-blur-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 76% 70% at 54% 46%,
+    var(--bgc-veil-center) 0%,
+    var(--bgc-veil-mid) 56%,
+    var(--bgc-veil-edge) 100%
+  );
+  -webkit-backdrop-filter: blur(4px) saturate(1.05);
+  backdrop-filter: blur(4px) saturate(1.05);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bg-canvas__svg {
+    filter: blur(2.5px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Layer 0: Far Background Coordinate Grid & Drafting Crosshairs
+   -------------------------------------------------------------------------- */
+
+.bgc-grid-layer {
+  opacity: var(--bgc-opacity-grid);
+}
+
+.bgc-grid-line {
+  stroke: var(--bgc-grid-line);
+  fill: none;
+}
+
+.bgc-grid-cross {
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1;
+  opacity: var(--bgc-opacity-subtle);
+  fill: none;
+}
+
+.bgc-reg-mark {
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.35;
+  opacity: var(--bgc-opacity-secondary);
+  fill: none;
+}
+
+/* --------------------------------------------------------------------------
+   Shared Architectural Stroke Primitives
+   pathLength="100" normalized; gap=108 prevents round-cap peeking when hidden
+   -------------------------------------------------------------------------- */
+
+.bgc-stroke-primary {
+  fill: none;
+  stroke: var(--bgc-stroke-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bgc-stroke-secondary {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bgc-track-static {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  opacity: var(--bgc-opacity-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   Layer 1: Upper-Right KPI Card Wireframe & Radial Gauge (17s cycle)
+   -------------------------------------------------------------------------- */
+
+.bgc-kpi-card-layer {
+  opacity: 1;
+}
+
+.bgc-kpi-frame {
+  stroke-width: 1.55;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-secondary 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-kpi-header-line {
+  stroke-width: 1.4;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-subtle-late 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-kpi-bracket {
+  stroke-width: 1.6;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-primary-fast 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-gauge-ticks {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.4;
+  stroke-dasharray: 1.5 6.5;
+  opacity: 0;
+  animation: bgc-fade-subtle 17s ease-in-out infinite;
+}
+
+.bgc-gauge-track {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 2.5;
+  opacity: 0;
+  animation: bgc-fade-subtle 17s ease-in-out infinite;
+}
+
+.bgc-gauge-arc {
+  fill: none;
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-gauge-74 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-gauge-inner-ring {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.3;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-subtle-late 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-gauge-center-dot {
+  fill: var(--bgc-stroke-primary);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: bgc-pop-node-mid 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-kpi-hbar-track {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: bgc-fade-subtle 17s ease-in-out infinite;
+}
+
+.bgc-kpi-hbar-fill-wrap {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  opacity: 0;
+  animation: bgc-scale-x-bar 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-kpi-hbar-fill-wrap--2 {
+  animation-delay: 0.35s;
+}
+
+.bgc-kpi-hbar-fill {
+  fill: var(--bgc-stroke-primary);
+}
+
+.bgc-kpi-hbar-fill--secondary {
+  fill: var(--bgc-stroke-secondary);
+}
+
+.bgc-kpi-sparkline {
+  stroke-width: 2;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-primary-late 17s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-kpi-spark-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: var(--bgc-node-fill);
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 1.85;
+  opacity: 0;
+  animation: bgc-pop-node-late 17s var(--bgc-ease-draw) infinite;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 2: Lower-Left Rising KPI Bar Chart (19s cycle)
+   STRICTLY scaleY with transform-box: fill-box; transform-origin: 50% 100%
+   -------------------------------------------------------------------------- */
+
+.bgc-bar-axis {
+  stroke-width: 1.55;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-secondary-fast 19s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-bar-guide {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 5;
+  opacity: 0;
+  animation: bgc-fade-subtle 19s ease-in-out infinite;
+}
+
+.bgc-bar-target-line {
+  stroke-width: 1.5;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-primary-late 19s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-bar-wrap {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: bgc-rise-bar-muted 19s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-bar-wrap--accent {
+  animation-name: bgc-rise-bar-accent;
+}
+
+.bgc-bar-rect {
+  fill: var(--bgc-stroke-secondary);
+  fill-opacity: 0.44;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.5;
+}
+
+.bgc-bar-rect--accent {
+  fill: var(--bgc-stroke-primary);
+  fill-opacity: 0.48;
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 1.65;
+}
+
+.bgc-bar-peak-marker {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: var(--bgc-node-fill);
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 1.85;
+  opacity: 0;
+  animation: bgc-pop-node-late 19s var(--bgc-ease-draw) infinite;
+}
+
+/* Staggered rise offsets for the 8 bars */
+.bgc-bar-d1 { animation-delay: 0.15s; }
+.bgc-bar-d2 { animation-delay: 0.32s; }
+.bgc-bar-d3 { animation-delay: 0.49s; }
+.bgc-bar-d4 { animation-delay: 0.66s; }
+.bgc-bar-d5 { animation-delay: 0.83s; }
+.bgc-bar-d6 { animation-delay: 1.0s; }
+.bgc-bar-d7 { animation-delay: 1.17s; }
+.bgc-bar-d8 { animation-delay: 1.34s; }
+
+/* --------------------------------------------------------------------------
+   Layer 3: Sweeping Bezier Trend Chart, Area Fill & Data Nodes (22s cycle)
+   -------------------------------------------------------------------------- */
+
+.bgc-trend-baseline {
+  stroke-width: 1.45;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-secondary-fast 22s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-trend-ticks {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.25;
+  opacity: 0;
+  animation: bgc-fade-subtle 22s ease-in-out infinite;
+}
+
+.bgc-trend-area {
+  stroke: none;
+  opacity: 0;
+  animation: bgc-fade-area 22s ease-in-out infinite;
+}
+
+.bgc-trend-primary {
+  stroke-width: 2.35;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-trend-primary 22s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-trend-secondary {
+  stroke-width: 1.6;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-trend-secondary 22s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-trend-dropline {
+  stroke-width: 1.3;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-subtle-late 22s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-node-wrap {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.bgc-node-core {
+  fill: var(--bgc-node-fill);
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 2.1;
+}
+
+.bgc-node-halo {
+  fill: none;
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+/* Precision-timed node entrances matching stroke progress along Bezier path */
+.bgc-node-1 { animation: bgc-node-t1 22s var(--bgc-ease-draw) infinite; }
+.bgc-node-2 { animation: bgc-node-t2 22s var(--bgc-ease-draw) infinite; }
+.bgc-node-3 { animation: bgc-node-t3 22s var(--bgc-ease-draw) infinite; }
+.bgc-node-4 { animation: bgc-node-t4 22s var(--bgc-ease-draw) infinite; }
+.bgc-node-5 { animation: bgc-node-t5 22s var(--bgc-ease-draw) infinite; }
+.bgc-node-6 { animation: bgc-node-t6 22s var(--bgc-ease-draw) infinite; }
+
+.bgc-halo-1 { animation: bgc-halo-t1 22s ease-out infinite; }
+.bgc-halo-3 { animation: bgc-halo-t3 22s ease-out infinite; }
+.bgc-halo-5 { animation: bgc-halo-t5 22s ease-out infinite; }
+.bgc-halo-6 { animation: bgc-halo-t6 22s ease-out infinite; }
+
+/* --------------------------------------------------------------------------
+   Layer 4: Upper-Left Peripheral Telemetry Micro-Cluster (15s cycle)
+   -------------------------------------------------------------------------- */
+
+.bgc-ul-bracket {
+  stroke-width: 1.55;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-secondary-fast 15s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-ul-ring-outer {
+  fill: none;
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-gauge-65 15s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-ul-ring-inner {
+  fill: none;
+  stroke: var(--bgc-stroke-secondary);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-gauge-48 15s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-ul-step-line {
+  stroke-width: 1.8;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-primary-late 15s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-ul-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: var(--bgc-node-fill);
+  stroke: var(--bgc-stroke-primary);
+  stroke-width: 1.75;
+  opacity: 0;
+  animation: bgc-pop-node-late 15s var(--bgc-ease-draw) infinite;
+}
+
+.bgc-ul-baseline {
+  stroke-width: 1.3;
+  stroke-dasharray: 100 108;
+  stroke-dashoffset: 104;
+  opacity: 0;
+  animation: bgc-draw-subtle-late 15s var(--bgc-ease-draw) infinite;
+}
+
+/* ==========================================================================
+   Keyframe Choreography
+   Every cycle holds its completed static composition between 42% and 76%
+   so pausing at -10s under prefers-reduced-motion freezes cleanly at rest.
+   ========================================================================== */
+
+@keyframes bgc-draw-secondary {
+  0%, 3% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--bgc-opacity-secondary);
+  }
+  28%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-secondary);
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-secondary-fast {
+  0%, 2% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  7% {
+    opacity: var(--bgc-opacity-secondary);
+  }
+  20%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-secondary);
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-subtle-late {
+  0%, 10% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  15% {
+    opacity: var(--bgc-opacity-subtle);
+  }
+  32%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-subtle);
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-primary-fast {
+  0%, 2% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  7% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  22%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-primary);
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-primary-late {
+  0%, 14% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  19% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  36%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-primary);
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-trend-primary {
+  0%, 3% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  7% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  34%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-primary);
+  }
+  93% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-trend-secondary {
+  0%, 9% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--bgc-opacity-secondary);
+  }
+  38%, 78% {
+    stroke-dashoffset: 0;
+    opacity: var(--bgc-opacity-secondary);
+  }
+  93% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+/* Radial gauge arcs stopping cleanly at partial fill percentages */
+@keyframes bgc-draw-gauge-74 {
+  0%, 8% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  13% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  34%, 78% {
+    stroke-dashoffset: 26;
+    opacity: var(--bgc-opacity-primary);
+  }
+  92% {
+    stroke-dashoffset: 26;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-gauge-65 {
+  0%, 6% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  11% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  32%, 78% {
+    stroke-dashoffset: 35;
+    opacity: var(--bgc-opacity-primary);
+  }
+  92% {
+    stroke-dashoffset: 35;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-draw-gauge-48 {
+  0%, 12% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+  17% {
+    opacity: var(--bgc-opacity-secondary);
+  }
+  36%, 78% {
+    stroke-dashoffset: 52;
+    opacity: var(--bgc-opacity-secondary);
+  }
+  92% {
+    stroke-dashoffset: 52;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 104;
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-fade-subtle {
+  0%, 4% {
+    opacity: 0;
+  }
+  14%, 78% {
+    opacity: var(--bgc-opacity-subtle);
+  }
+  92%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-fade-area {
+  0%, 12% {
+    opacity: 0;
+  }
+  34%, 78% {
+    opacity: var(--bgc-opacity-area);
+  }
+  92%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-scale-x-bar {
+  0%, 14% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  18% {
+    opacity: var(--bgc-opacity-primary);
+  }
+  34%, 78% {
+    transform: scaleX(1);
+    opacity: var(--bgc-opacity-primary);
+  }
+  92%, 100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-rise-bar-muted {
+  0%, 7% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--bgc-opacity-bar-muted);
+  }
+  26%, 76% {
+    transform: scaleY(1);
+    opacity: var(--bgc-opacity-bar-muted);
+  }
+  90%, 100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-rise-bar-accent {
+  0%, 7% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--bgc-opacity-bar-accent);
+  }
+  26%, 76% {
+    transform: scaleY(1);
+    opacity: var(--bgc-opacity-bar-accent);
+  }
+  90%, 100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-pop-node-mid {
+  0%, 22% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  28%, 78% {
+    transform: scale(1);
+    opacity: var(--bgc-opacity-primary);
+  }
+  92%, 100% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes bgc-pop-node-late {
+  0%, 31% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  37%, 78% {
+    transform: scale(1);
+    opacity: var(--bgc-opacity-primary);
+  }
+  92%, 100% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+
+/* Data point node arrivals synced with the 22s primary Bezier stroke */
+@keyframes bgc-node-t1 {
+  0%, 9%   { transform: scale(0.35); opacity: 0; }
+  13%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+@keyframes bgc-node-t2 {
+  0%, 14%  { transform: scale(0.35); opacity: 0; }
+  18%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+@keyframes bgc-node-t3 {
+  0%, 19%  { transform: scale(0.35); opacity: 0; }
+  23%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+@keyframes bgc-node-t4 {
+  0%, 24%  { transform: scale(0.35); opacity: 0; }
+  28%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+@keyframes bgc-node-t5 {
+  0%, 28%  { transform: scale(0.35); opacity: 0; }
+  32%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+@keyframes bgc-node-t6 {
+  0%, 33%  { transform: scale(0.35); opacity: 0; }
+  37%, 78% { transform: scale(1);    opacity: var(--bgc-opacity-primary); }
+  92%, 100% { transform: scale(0.85); opacity: 0; }
+}
+
+/* Gentle expanding concentric pulse halos once per node arrival */
+@keyframes bgc-halo-t1 {
+  0%, 10%  { transform: scale(0.5); opacity: 0; }
+  13%      { transform: scale(0.95); opacity: var(--bgc-opacity-primary); }
+  22%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes bgc-halo-t3 {
+  0%, 20%  { transform: scale(0.5); opacity: 0; }
+  23%      { transform: scale(0.95); opacity: var(--bgc-opacity-primary); }
+  32%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes bgc-halo-t5 {
+  0%, 29%  { transform: scale(0.5); opacity: 0; }
+  32%      { transform: scale(0.95); opacity: var(--bgc-opacity-primary); }
+  41%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes bgc-halo-t6 {
+  0%, 34%  { transform: scale(0.5); opacity: 0; }
+  37%      { transform: scale(0.95); opacity: var(--bgc-opacity-primary); }
+  45%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+/* ==========================================================================
+   Pause Controls & Accessibility
+   ========================================================================== */
+
+/* Pause seamlessly when tab is hidden or paused prop is true */
+.bg-canvas[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* Respect prefers-reduced-transparency: disable frosted backdrop blur
+   and fall back to subtle static SVG opacity without translucent overlay. */
+@media (prefers-reduced-transparency: reduce) {
+  .bg-blur-veil {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: none;
+  }
+
+  .bg-canvas__svg {
+    filter: none;
+    opacity: 0.64;
+  }
+}
+
+/* Respect prefers-reduced-motion: pause all motion at the completed
+   calm architectural line-art composition (never display: none). */
+@media (prefers-reduced-motion: reduce) {
+  .bg-canvas * {
+    animation-play-state: paused !important;
+    animation-delay: -10s !important;
+  }
+
+  .bg-canvas .bgc-node-halo {
+    opacity: 0 !important;
+  }
+}

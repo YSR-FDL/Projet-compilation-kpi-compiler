@@ -1,8 +1,553 @@
-import { useEffect, useState } from "react";
-import { ask, type AskResult } from "./api/client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ask, getHealth, getSemantic } from "./api/client";
+import type { ApiConnectionStatus } from "./components/AppShell";
+import AppShell from "./components/AppShell";
+import CompilationView from "./components/CompilationView";
+import HistoryView from "./components/HistoryView";
+import KpiView from "./components/KpiView";
+import QuestionForm from "./components/QuestionForm";
+import SchemaView from "./components/SchemaView";
+import ValidationView from "./components/ValidationView";
+import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useTheme } from "./hooks/useTheme";
+import type {
+  AskResult,
+  HealthStatus,
+  HistoryEntry,
+  SemanticModel,
+  ValidationMap,
+  ValidationOverride,
+  ValidationStatus,
+  ViewId,
+} from "./types/ui";
+
+const HISTORY_STORAGE_KEY = "kpi-compiler.history.v1";
+const VALIDATIONS_STORAGE_KEY = "kpi-compiler.validations.v1";
+const BG_PAUSED_STORAGE_KEY = "kpi-compiler.bg-paused.v1";
+const MAX_HISTORY_ENTRIES = 50;
+
+function isHistoryEntryArray(value: unknown): value is HistoryEntry[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as HistoryEntry).id === "string" &&
+        typeof (item as HistoryEntry).question === "string" &&
+        typeof (item as HistoryEntry).timestamp === "string" &&
+        typeof (item as HistoryEntry).result === "object" &&
+        (item as HistoryEntry).result !== null,
+    )
+  );
+}
+
+function isValidationMap(value: unknown): value is ValidationMap {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
+function createEntryId(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function getEffectiveValidationStatus(
+  key: string,
+  itemStatus: ValidationStatus | null | undefined,
+  confidence: number,
+  threshold: number,
+  validations: ValidationMap,
+): ValidationStatus {
+  const override = validations[key];
+  if (override) {
+    return override.status;
+  }
+  if (itemStatus) {
+    return itemStatus;
+  }
+  return confidence < threshold ? "pending" : "auto";
+}
+
+function countPendingValidations(
+  semantic: SemanticModel | null,
+  validations: ValidationMap,
+): number {
+  if (!semantic) {
+    return 0;
+  }
+  let pending = 0;
+  const threshold = semantic.threshold;
+
+  for (const table of semantic.tables) {
+    if (
+      getEffectiveValidationStatus(
+        table.table,
+        table.status,
+        table.confidence,
+        threshold,
+        validations,
+      ) === "pending"
+    ) {
+      pending += 1;
+    }
+
+    for (const col of table.columns) {
+      const key = `${table.table}.${col.column}`;
+      if (
+        getEffectiveValidationStatus(
+          key,
+          col.status,
+          col.confidence,
+          threshold,
+          validations,
+        ) === "pending"
+      ) {
+        pending += 1;
+      }
+    }
+  }
+
+  return pending;
+}
 
 export default function App() {
-  const [result, setResult] = useState<AskResult | null>(null);
-  useEffect(() => { ask("masse salariale par département").then(setResult); }, []);
-  return <pre>{JSON.stringify(result, null, 2)}</pre>;
+  const { theme, toggleTheme } = useTheme();
+  const [bgPaused, setBgPaused] = useLocalStorage<boolean>(
+    BG_PAUSED_STORAGE_KEY,
+    false,
+    isBoolean,
+  );
+  const [history, setHistory] = useLocalStorage<HistoryEntry[]>(
+    HISTORY_STORAGE_KEY,
+    [],
+    isHistoryEntryArray,
+  );
+  const [validations, setValidations] = useLocalStorage<ValidationMap>(
+    VALIDATIONS_STORAGE_KEY,
+    {},
+    isValidationMap,
+  );
+
+  const [activeView, setActiveView] = useState<ViewId>("ask");
+  const [question, setQuestion] = useState<string>("");
+  const [askLoading, setAskLoading] = useState<boolean>(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [activeResult, setActiveResult] = useState<AskResult | null>(null);
+  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
+  const [compilationOpen, setCompilationOpen] = useState<boolean>(false);
+
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthChecking, setHealthChecking] = useState<boolean>(true);
+  const [healthFailed, setHealthFailed] = useState<boolean>(false);
+
+  const [semantic, setSemantic] = useState<SemanticModel | null>(null);
+  const [semanticLoading, setSemanticLoading] = useState<boolean>(true);
+  const [semanticError, setSemanticError] = useState<string | null>(null);
+
+  const [validationTableFilter, setValidationTableFilter] = useState<
+    string | null
+  >(null);
+
+  const fetchBackendData = useCallback(async () => {
+    setHealthChecking(true);
+    setSemanticLoading(true);
+    setSemanticError(null);
+
+    const [healthOutcome, semanticOutcome] = await Promise.allSettled([
+      getHealth(),
+      getSemantic(),
+    ]);
+
+    if (healthOutcome.status === "fulfilled") {
+      setHealth(healthOutcome.value);
+      setHealthFailed(false);
+    } else {
+      setHealth(null);
+      setHealthFailed(true);
+    }
+    setHealthChecking(false);
+
+    if (semanticOutcome.status === "fulfilled") {
+      setSemantic(semanticOutcome.value);
+      setSemanticError(null);
+    } else {
+      setSemanticError(
+        semanticOutcome.reason instanceof Error
+          ? semanticOutcome.reason.message
+          : "Impossible de charger le modèle sémantique.",
+      );
+    }
+    setSemanticLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadInitial = async () => {
+      const [healthOutcome, semanticOutcome] = await Promise.allSettled([
+        getHealth(),
+        getSemantic(),
+      ]);
+
+      if (cancelled) {
+        return;
+      }
+
+      if (healthOutcome.status === "fulfilled") {
+        setHealth(healthOutcome.value);
+        setHealthFailed(false);
+      } else {
+        setHealth(null);
+        setHealthFailed(true);
+      }
+      setHealthChecking(false);
+
+      if (semanticOutcome.status === "fulfilled") {
+        setSemantic(semanticOutcome.value);
+        setSemanticError(null);
+      } else {
+        setSemanticError(
+          semanticOutcome.reason instanceof Error
+            ? semanticOutcome.reason.message
+            : "Impossible de charger le modèle sémantique.",
+        );
+      }
+      setSemanticLoading(false);
+    };
+
+    void loadInitial();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAsk = useCallback(
+    async (rawQuestion: string) => {
+      const trimmed = rawQuestion.trim();
+      if (!trimmed) {
+        return;
+      }
+
+      setActiveView("ask");
+      setQuestion(trimmed);
+      setAskLoading(true);
+      setAskError(null);
+
+      try {
+        const result = await ask(trimmed);
+        const entry: HistoryEntry = {
+          id: createEntryId(),
+          question: result.question || trimmed,
+          timestamp: new Date().toISOString(),
+          result,
+          status: result.kpi ? "success" : "error",
+        };
+        setHistory((prev) => [entry, ...prev].slice(0, MAX_HISTORY_ENTRIES));
+        setActiveEntryId(entry.id);
+        setActiveResult(result);
+        if (!result.kpi) {
+          setCompilationOpen(true);
+        }
+      } catch (err) {
+        setAskError(
+          err instanceof Error
+            ? err.message
+            : "Erreur inconnue lors de l'appel à l'API.",
+        );
+      } finally {
+        setAskLoading(false);
+      }
+    },
+    [setHistory],
+  );
+
+  const handleOpenEntry = useCallback(
+    (entry: HistoryEntry, openCompilation?: boolean) => {
+      setActiveEntryId(entry.id);
+      setActiveResult(entry.result);
+      setQuestion(entry.question);
+      setAskError(null);
+      setActiveView("ask");
+      setCompilationOpen(openCompilation ? true : !entry.result.kpi);
+    },
+    [],
+  );
+
+  const handleRerunQuestion = useCallback(
+    (q: string) => {
+      void handleAsk(q);
+    },
+    [handleAsk],
+  );
+
+  const handleDeleteEntry = useCallback(
+    (id: string) => {
+      setHistory((prev) => prev.filter((item) => item.id !== id));
+      setActiveEntryId((current) => (current === id ? null : current));
+    },
+    [setHistory],
+  );
+
+  const handleClearHistory = useCallback(() => {
+    setHistory([]);
+    setActiveEntryId(null);
+  }, [setHistory]);
+
+  const handleSaveOverride = useCallback(
+    (key: string, override: ValidationOverride) => {
+      setValidations((prev) => ({ ...prev, [key]: override }));
+    },
+    [setValidations],
+  );
+
+  const handleResetOverride = useCallback(
+    (key: string) => {
+      setValidations((prev) => {
+        if (!(key in prev)) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    },
+    [setValidations],
+  );
+
+  const handleResetAllOverrides = useCallback(() => {
+    setValidations({});
+  }, [setValidations]);
+
+  const handleGoToValidation = useCallback((tableName?: string) => {
+    setValidationTableFilter(tableName ?? null);
+    setActiveView("validation");
+  }, []);
+
+  const handleClearTableFilter = useCallback(() => {
+    setValidationTableFilter(null);
+  }, []);
+
+  const apiStatus: ApiConnectionStatus = useMemo(() => {
+    if (healthChecking && !health && !healthFailed) {
+      return "checking";
+    }
+    if (health) {
+      return Array.isArray(health.mocked) && health.mocked.length > 0
+        ? "mocked"
+        : "online";
+    }
+    return "offline";
+  }, [health, healthChecking, healthFailed]);
+
+  const pendingValidationCount = useMemo(
+    () => countPendingValidations(semantic, validations),
+    [semantic, validations],
+  );
+
+  const databaseLabel = semantic
+    ? `${semantic.mld.database} · ${semantic.mld.db_type}`
+    : null;
+
+  const compilationErrors = useMemo(
+    () =>
+      activeResult?.compilation.messages.filter(
+        (m) => m.severity === "error",
+      ) ?? [],
+    [activeResult],
+  );
+
+  const compilationHasError = Boolean(
+    activeResult && (!activeResult.kpi || compilationErrors.length > 0),
+  );
+
+  const isHomeEmpty = !activeResult && !askLoading && !askError;
+  const showCompilationDrawer = Boolean(compilationOpen && activeResult);
+
+  return (
+    <AppShell
+      activeView={activeView}
+      onSelectView={setActiveView}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      bgPaused={bgPaused}
+      onToggleBgPaused={() => setBgPaused((prev) => !prev)}
+      apiStatus={apiStatus}
+      mockedModules={health?.mocked}
+      onRetryConnection={() => {
+        void fetchBackendData();
+      }}
+      pendingValidationCount={pendingValidationCount}
+      historyCount={history.length}
+      databaseLabel={databaseLabel}
+    >
+      {activeView === "ask" ? (
+        isHomeEmpty ? (
+          <QuestionForm
+            value={question}
+            onChange={setQuestion}
+            onSubmit={handleAsk}
+            loading={askLoading}
+            centered
+          />
+        ) : (
+          <>
+            <QuestionForm
+              value={question}
+              onChange={setQuestion}
+              onSubmit={handleAsk}
+              loading={askLoading}
+              centered={false}
+            />
+
+            <div
+              className={`home-workspace${showCompilationDrawer ? " has-drawer" : ""}`}
+            >
+              <div className="home-stage">
+                {askError ? (
+                  <div className="alert-banner" role="alert">
+                    <div className="stack-sm min-w-0" style={{ flex: 1 }}>
+                      <strong>Impossible d&apos;exécuter la question</strong>
+                      <p>{askError}</p>
+                    </div>
+                    {question.trim().length >= 3 ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => void handleAsk(question)}
+                        disabled={askLoading}
+                      >
+                        Réessayer
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {askLoading ? (
+                  <div
+                    className="pane-card pane-pad stack-sm"
+                    aria-busy="true"
+                    aria-live="polite"
+                  >
+                    <div className="cluster-between">
+                      <span className="badge badge-accent">
+                        Compilation et exécution…
+                      </span>
+                      <span className="section-meta mono">
+                        NL → DSL → SQL → KPI
+                      </span>
+                    </div>
+                    <div className="skeleton skeleton-line-sm" />
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-block" />
+                  </div>
+                ) : null}
+
+                {!askLoading && activeResult ? (
+                  activeResult.kpi ? (
+                    <KpiView
+                      kpi={activeResult.kpi}
+                      compilationOpen={showCompilationDrawer}
+                      compilationHasError={compilationHasError}
+                      onToggleCompilation={() =>
+                        setCompilationOpen((prev) => !prev)
+                      }
+                    />
+                  ) : (
+                    <div className="alert-banner" role="alert">
+                      <div className="stack-sm min-w-0" style={{ flex: 1 }}>
+                        <strong>
+                          Échec de compilation (
+                          {compilationErrors.length > 0
+                            ? `${compilationErrors.length} erreur${
+                                compilationErrors.length > 1 ? "s" : ""
+                              }`
+                            : "aucun KPI généré"}
+                          )
+                        </strong>
+                        <p>
+                          {compilationErrors[0]
+                            ? `${compilationErrors[0].phase.toUpperCase()}${
+                                compilationErrors[0].line != null
+                                  ? ` · ligne ${compilationErrors[0].line}`
+                                  : ""
+                              } : ${compilationErrors[0].message}`
+                            : "Le script DSL généré n'a pas pu être compilé en requête SQL exécutable."}
+                        </p>
+                      </div>
+                      {!showCompilationDrawer ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-secondary"
+                          onClick={() => setCompilationOpen(true)}
+                        >
+                          Compilation
+                        </button>
+                      ) : null}
+                    </div>
+                  )
+                ) : null}
+              </div>
+
+              <CompilationView
+                result={activeResult}
+                open={showCompilationDrawer}
+                onClose={() => setCompilationOpen(false)}
+              />
+            </div>
+          </>
+        )
+      ) : null}
+
+      {activeView === "schema" ? (
+        <SchemaView
+          semantic={semantic}
+          validations={validations}
+          loading={semanticLoading}
+          error={semanticError}
+          onRetry={() => {
+            void fetchBackendData();
+          }}
+          onGoToValidation={handleGoToValidation}
+        />
+      ) : null}
+
+      {activeView === "validation" ? (
+        <ValidationView
+          semantic={semantic}
+          validations={validations}
+          loading={semanticLoading}
+          error={semanticError}
+          onRetry={() => {
+            void fetchBackendData();
+          }}
+          onSaveOverride={handleSaveOverride}
+          onResetOverride={handleResetOverride}
+          onResetAll={handleResetAllOverrides}
+          initialTableFilter={validationTableFilter}
+          onClearTableFilter={handleClearTableFilter}
+        />
+      ) : null}
+
+      {activeView === "history" ? (
+        <HistoryView
+          entries={history}
+          activeEntryId={activeEntryId}
+          onOpenEntry={handleOpenEntry}
+          onRerunQuestion={handleRerunQuestion}
+          onDeleteEntry={handleDeleteEntry}
+          onClearAll={handleClearHistory}
+        />
+      ) : null}
+    </AppShell>
+  );
 }
