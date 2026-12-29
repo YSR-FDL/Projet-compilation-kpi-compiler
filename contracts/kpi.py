@@ -12,6 +12,10 @@ from pydantic import BaseModel, model_validator
 Cell = str | int | float | bool | None
 
 
+class ExecutionError(Exception):
+    """La base a refusé ou n'a pas pu exécuter la requête."""
+
+
 class ChartType(str, Enum):
     NUMBER = "number"   # une seule valeur : « 42 employés »
     BAR = "bar"         # comparaison entre catégories

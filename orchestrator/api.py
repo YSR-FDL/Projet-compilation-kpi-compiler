@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from contracts.answer import AskResult
 from contracts.db import DbConfig
+from contracts.kpi import ExecutionError
 from contracts.semantic import SemanticModel
 from contracts.validation import ValidationRequest, ValidationState
 from orchestrator.pipeline import build_pipeline, mocked_modules
@@ -117,4 +118,7 @@ def reset_all_validations(request: Request) -> ValidationState:
 def ask(body: AskRequest, request: Request) -> AskResult:
     """Pose une question en langage naturel et renvoie script, compilation et KPI."""
     state = request.app.state
-    return state.pipeline.ask(body.question, state.semantic, state.config)
+    try:
+        return state.pipeline.ask(body.question, state.semantic, state.config)
+    except ExecutionError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
