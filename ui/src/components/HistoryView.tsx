@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
+import { useUrlParam } from "../hooks/useUrlParam";
 import type { HistoryEntry, KpiResult } from "../types/ui";
 import "./DataViews.css";
+
+const HISTORY_PAGE_SIZE = 10;
+
+const VALID_HISTORY_STATUS = new Set<string>(["all", "success", "error"]);
+
+function isHistoryStatusFilter(raw: string): raw is StatusFilter {
+  return VALID_HISTORY_STATUS.has(raw);
+}
 
 export type HistoryViewProps = {
   entries: HistoryEntry[];
@@ -69,8 +78,16 @@ export default function HistoryView({
   onClearAll,
 }: HistoryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useUrlParam<StatusFilter>(
+    "hstatus",
+    "all",
+    { validate: isHistoryStatusFilter },
+  );
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [visibleSliceState, setVisibleSliceState] = useState<{
+    filterKey: string;
+    count: number;
+  }>({ filterKey: "", count: HISTORY_PAGE_SIZE });
 
   const counts = useMemo(() => {
     let success = 0;
@@ -103,6 +120,17 @@ export default function HistoryView({
       );
     });
   }, [entries, statusFilter, normalizedQuery]);
+
+  const filterKey = `${statusFilter}::${normalizedQuery}`;
+  const visibleLimit =
+    visibleSliceState.filterKey === filterKey
+      ? visibleSliceState.count
+      : HISTORY_PAGE_SIZE;
+  const displayedEntries = useMemo(
+    () => filteredEntries.slice(0, visibleLimit),
+    [filteredEntries, visibleLimit],
+  );
+  const remainingCount = filteredEntries.length - displayedEntries.length;
 
   const handleConfirmClearAll = () => {
     onClearAll();
@@ -164,14 +192,6 @@ export default function HistoryView({
           })}
         </div>
 
-        <span className="badge badge-neutral">
-          {filteredEntries.length}
-          {filteredEntries.length !== entries.length
-            ? ` / ${entries.length}`
-            : ""}{" "}
-          {entries.length > 1 ? "requêtes" : "requête"}
-        </span>
-
         {entries.length > 0 && (
           <div className="dv-toolbar-spacer">
             {!confirmClearAll ? (
@@ -216,10 +236,15 @@ export default function HistoryView({
         {entries.length === 0 ? (
           <div className="dv-empty-pane">
             <span className="dv-empty-title">Aucun historique</span>
+            <span className="dv-empty-sub">
+              Posez une question depuis l&apos;Accueil pour la retrouver ici.
+            </span>
           </div>
         ) : filteredEntries.length === 0 ? (
           <div className="dv-empty-pane">
-            <span className="dv-empty-title">Aucun résultat</span>
+            <span className="dv-empty-title">
+              Aucune requête ne correspond aux filtres.
+            </span>
             <button
               type="button"
               className="btn btn-sm btn-secondary"
@@ -233,7 +258,7 @@ export default function HistoryView({
           </div>
         ) : (
           <div className="pane-scroll dv-hist-list" role="list">
-            {filteredEntries.map((entry) => {
+            {displayedEntries.map((entry) => {
               const isActive = entry.id === activeEntryId;
               const kpi = entry.result.kpi ?? null;
               const isSuccess = entry.status === "success";
@@ -258,19 +283,17 @@ export default function HistoryView({
                 >
                   <div className="dv-hist-main">
                     <div className="dv-hist-top">
-                      <span
-                        className={`badge ${
-                          isSuccess ? "badge-success" : "badge-danger"
-                        }`}
-                      >
-                        {isSuccess ? "Succès" : "Erreur"}
-                      </span>
-                      <span
-                        className="dv-hist-question"
+                      {!isSuccess && (
+                        <span className="badge badge-danger">Erreur</span>
+                      )}
+                      <button
+                        type="button"
+                        className="dv-hist-row-trigger"
+                        onClick={() => onOpenEntry(entry, false)}
                         title={entry.question}
                       >
                         {entry.question}
-                      </span>
+                      </button>
                       {kpi ? (
                         <span className="dv-hist-metric">
                           {formatKpiPreview(kpi)}
@@ -307,13 +330,6 @@ export default function HistoryView({
                     <button
                       type="button"
                       className="text-btn"
-                      onClick={() => onOpenEntry(entry, false)}
-                    >
-                      Ouvrir
-                    </button>
-                    <button
-                      type="button"
-                      className="text-btn"
                       onClick={() => onOpenEntry(entry, true)}
                     >
                       Compilation
@@ -331,12 +347,32 @@ export default function HistoryView({
                       onClick={() => onDeleteEntry(entry.id)}
                       aria-label={`Supprimer « ${entry.question} »`}
                     >
-                      Suppr.
+                      Supprimer
                     </button>
+                    <span className="dv-hist-chevron" aria-hidden="true">
+                      ›
+                    </span>
                   </div>
                 </article>
               );
             })}
+            {remainingCount > 0 && (
+              <div className="list-show-more">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() =>
+                    setVisibleSliceState({
+                      filterKey,
+                      count: visibleLimit + HISTORY_PAGE_SIZE,
+                    })
+                  }
+                >
+                  Afficher plus ({remainingCount}{" "}
+                  {remainingCount > 1 ? "restantes" : "restante"})
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

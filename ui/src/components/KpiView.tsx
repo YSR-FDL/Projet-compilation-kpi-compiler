@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -13,6 +14,8 @@ import {
 } from "recharts";
 import type { KpiResult } from "../types/ui";
 import "./CoreViews.css";
+
+const TABLE_PAGE_SIZE = 10;
 
 export type KpiViewProps = {
   kpi: KpiResult;
@@ -213,6 +216,10 @@ export default function KpiView({
     mode: "chart",
   });
   const [sortState, setSortState] = useState<SortState | null>(null);
+  const [visibleRowsState, setVisibleRowsState] = useState<{
+    kpiKey: string;
+    count: number;
+  }>({ kpiKey: "", count: TABLE_PAGE_SIZE });
   const [copiedSql, setCopiedSql] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -229,6 +236,11 @@ export default function KpiView({
 
   const activeSort =
     sortState && sortState.kpiKey === kpiSignature ? sortState : null;
+
+  const visibleRowCount =
+    visibleRowsState.kpiKey === kpiSignature
+      ? visibleRowsState.count
+      : TABLE_PAGE_SIZE;
 
   const numericColumns = useMemo(() => {
     return kpi.columns.map((_, colIdx) => {
@@ -390,6 +402,28 @@ export default function KpiView({
     ? formatColumnLabel(kpi.columns[0])
     : kpi.title;
 
+  const isSingleNumberHero =
+    kpi.chart === "number" && kpi.rows.length === 1 && kpi.columns.length === 1;
+
+  const lastValidIndexBySeries = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const key of yKeys) {
+      let lastIdx = -1;
+      for (let i = chartData.length - 1; i >= 0; i -= 1) {
+        const val = chartData[i][key];
+        if (typeof val === "number" && Number.isFinite(val)) {
+          lastIdx = i;
+          break;
+        }
+      }
+      map[key] = lastIdx;
+    }
+    return map;
+  }, [chartData, yKeys]);
+
+  const useDirectLineLabels =
+    kpi.chart === "line" && yKeys.length > 1 && yKeys.length <= 4;
+
   function renderChart() {
     return (
       <div className="chart-container kpi-chart-box">
@@ -399,16 +433,14 @@ export default function KpiView({
               data={chartData}
               margin={{ top: 10, right: 16, left: 4, bottom: 8 }}
             >
-              <CartesianGrid
-                vertical={false}
-                stroke="var(--chart-grid)"
-                strokeDasharray="3 3"
-              />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey={xKey}
                 tick={{ fill: "var(--text-muted)", fontSize: 12 }}
                 axisLine={{ stroke: "var(--border)" }}
                 tickLine={false}
+                interval={chartData.length <= 6 ? 0 : "preserveStartEnd"}
+                minTickGap={4}
                 dy={6}
               />
               <YAxis
@@ -438,7 +470,7 @@ export default function KpiView({
                   dataKey={seriesKey}
                   name={formatColumnLabel(seriesKey)}
                   fill={CHART_PALETTE[idx % CHART_PALETTE.length]}
-                  radius={[5, 5, 0, 0]}
+                  radius={0}
                   maxBarSize={56}
                 />
               ))}
@@ -446,18 +478,21 @@ export default function KpiView({
           ) : (
             <LineChart
               data={chartData}
-              margin={{ top: 10, right: 16, left: 4, bottom: 8 }}
+              margin={{
+                top: 10,
+                right: useDirectLineLabels ? 116 : 16,
+                left: 4,
+                bottom: 8,
+              }}
             >
-              <CartesianGrid
-                vertical={false}
-                stroke="var(--chart-grid)"
-                strokeDasharray="3 3"
-              />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey={xKey}
                 tick={{ fill: "var(--text-muted)", fontSize: 12 }}
                 axisLine={{ stroke: "var(--border)" }}
                 tickLine={false}
+                interval={chartData.length <= 6 ? 0 : "preserveStartEnd"}
+                minTickGap={4}
                 dy={6}
               />
               <YAxis
@@ -471,10 +506,9 @@ export default function KpiView({
                 content={<KpiChartTooltip />}
                 cursor={{
                   stroke: "var(--border-strong)",
-                  strokeDasharray: "3 3",
                 }}
               />
-              {yKeys.length > 1 && (
+              {yKeys.length > 4 && (
                 <Legend
                   wrapperStyle={{
                     fontSize: "12px",
@@ -486,27 +520,88 @@ export default function KpiView({
               )}
               {yKeys.map((seriesKey, idx) => {
                 const strokeColor = CHART_PALETTE[idx % CHART_PALETTE.length];
+                const seriesLabel = formatColumnLabel(seriesKey);
+                const lastIdx = lastValidIndexBySeries[seriesKey] ?? -1;
                 return (
                   <Line
                     key={seriesKey}
-                    type="monotone"
+                    type="linear"
                     dataKey={seriesKey}
-                    name={formatColumnLabel(seriesKey)}
+                    name={seriesLabel}
                     stroke={strokeColor}
-                    strokeWidth={2.25}
-                    dot={{
-                      r: 3.5,
-                      fill: "var(--surface-elevated)",
-                      stroke: strokeColor,
-                      strokeWidth: 2,
+                    strokeWidth={2}
+                    dot={(dotProps) => {
+                      const { cx, cy, index, value } = dotProps;
+                      if (
+                        typeof cx !== "number" ||
+                        typeof cy !== "number" ||
+                        value === null ||
+                        value === undefined
+                      ) {
+                        return <g key={`${seriesKey}-dot-${index}`} />;
+                      }
+                      const size = 6;
+                      return (
+                        <rect
+                          key={`${seriesKey}-dot-${index}`}
+                          x={cx - size / 2}
+                          y={cy - size / 2}
+                          width={size}
+                          height={size}
+                          fill="var(--surface-elevated)"
+                          stroke={strokeColor}
+                          strokeWidth={1.75}
+                        />
+                      );
                     }}
-                    activeDot={{
-                      r: 5.5,
-                      fill: strokeColor,
-                      stroke: "var(--surface-elevated)",
-                      strokeWidth: 2,
+                    activeDot={(dotProps) => {
+                      const { cx, cy, index } = dotProps;
+                      if (typeof cx !== "number" || typeof cy !== "number") {
+                        return <g key={`${seriesKey}-adot-${index}`} />;
+                      }
+                      const size = 8;
+                      return (
+                        <rect
+                          key={`${seriesKey}-adot-${index}`}
+                          x={cx - size / 2}
+                          y={cy - size / 2}
+                          width={size}
+                          height={size}
+                          fill={strokeColor}
+                          stroke="var(--surface-elevated)"
+                          strokeWidth={1.75}
+                        />
+                      );
                     }}
-                  />
+                  >
+                    {useDirectLineLabels && (
+                      <LabelList
+                        dataKey={seriesKey}
+                        content={(labelProps) => {
+                          const { x, y, index } = labelProps;
+                          if (
+                            index !== lastIdx ||
+                            typeof x !== "number" ||
+                            typeof y !== "number"
+                          ) {
+                            return null;
+                          }
+                          return (
+                            <text
+                              x={x + 8}
+                              y={y}
+                              dy={4}
+                              fill={strokeColor}
+                              fontSize={12}
+                              fontWeight={500}
+                            >
+                              {seriesLabel}
+                            </text>
+                          );
+                        }}
+                      />
+                    )}
+                  </Line>
                 );
               })}
             </LineChart>
@@ -517,6 +612,9 @@ export default function KpiView({
   }
 
   function renderTable() {
+    const displayedRows = sortedRows.slice(0, visibleRowCount);
+    const remainingCount = sortedRows.length - displayedRows.length;
+
     return (
       <div className="kpi-table-wrap">
         <div className="table-scroll">
@@ -566,7 +664,7 @@ export default function KpiView({
               </tr>
             </thead>
             <tbody>
-              {sortedRows.map((row, rowIdx) => (
+              {displayedRows.map((row, rowIdx) => (
                 <tr key={rowIdx}>
                   {kpi.columns.map((_, colIdx) => {
                     const cell = row[colIdx] ?? null;
@@ -589,6 +687,23 @@ export default function KpiView({
               ))}
             </tbody>
           </table>
+          {remainingCount > 0 && (
+            <div className="list-show-more">
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() =>
+                  setVisibleRowsState({
+                    kpiKey: kpiSignature,
+                    count: visibleRowCount + TABLE_PAGE_SIZE,
+                  })
+                }
+              >
+                Afficher plus ({FR_NUMBER.format(remainingCount)}{" "}
+                {remainingCount > 1 ? "restantes" : "restante"})
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -601,12 +716,10 @@ export default function KpiView({
     >
       <header className="pane-card-header kpi-header">
         <div className="kpi-header-left">
-          <h2 className="kpi-title truncate" title={kpi.title}>
-            {kpi.title}
-          </h2>
-          <span className="badge badge-neutral tabular-nums">
-            {rowCountLabel}
-          </span>
+          <h2 className="kpi-title">{kpi.title}</h2>
+          {!isSingleNumberHero && (
+            <span className="section-meta tabular-nums">{rowCountLabel}</span>
+          )}
         </div>
 
         <div className="toolbar-row kpi-toolbar">
@@ -679,7 +792,7 @@ export default function KpiView({
             onClick={handleExportCsv}
             disabled={!hasData}
           >
-            CSV
+            Exporter CSV
           </button>
 
           <button
@@ -707,30 +820,21 @@ export default function KpiView({
       <div className="kpi-body">
         {!hasData ? (
           <div className="kpi-empty" role="status">
-            Aucune donnée
+            La requête n&apos;a retourné aucune ligne. Reformulez la question ou
+            vérifiez le SQL dans Compilation.
           </div>
         ) : kpi.chart === "number" ? (
-          kpi.rows.length === 1 && kpi.columns.length === 1 ? (
+          isSingleNumberHero ? (
             <div className="kpi-hero-stage">
               <div className="kpi-hero kpi-hero-centered">
-                <p
-                  key={kpiSignature}
-                  className="kpi-hero-value tabular-nums kpi-hero-value-anim"
-                >
-                  {heroFormatted}
-                </p>
+                <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
                 <span className="kpi-hero-label">{heroColumnLabel}</span>
               </div>
             </div>
           ) : (
             <div className="kpi-number-with-table">
               <div className="kpi-hero kpi-hero-compact">
-                <p
-                  key={kpiSignature}
-                  className="kpi-hero-value tabular-nums kpi-hero-value-anim"
-                >
-                  {heroFormatted}
-                </p>
+                <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
                 <span className="kpi-hero-label">{heroColumnLabel}</span>
               </div>
               {renderTable()}

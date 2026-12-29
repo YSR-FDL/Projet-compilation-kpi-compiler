@@ -18,6 +18,7 @@ import SchemaView from "./components/SchemaView";
 import ValidationView from "./components/ValidationView";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useTheme } from "./hooks/useTheme";
+import { useUrlParam } from "./hooks/useUrlParam";
 import type {
   AskResult,
   HealthStatus,
@@ -28,6 +29,12 @@ import type {
   ValidationStatus,
   ViewId,
 } from "./types/ui";
+import { DIALECT_LABELS, PHASE_LABELS } from "./utils/labels";
+
+const VALID_VIEWS = new Set<string>(["ask", "schema", "validation", "history"]);
+function isViewId(raw: string): raw is ViewId {
+  return VALID_VIEWS.has(raw);
+}
 
 const HISTORY_STORAGE_KEY = "kpi-compiler.history.v1";
 const BG_PAUSED_STORAGE_KEY = "kpi-compiler.bg-paused.v1";
@@ -172,7 +179,10 @@ export default function App() {
   const [validations, setValidations] = useState<ValidationMap>({});
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const [activeView, setActiveView] = useState<ViewId>("ask");
+  const [activeView, setActiveView] = useUrlParam<ViewId>("view", "ask", {
+    validate: isViewId,
+    historyMode: "push",
+  });
   const [question, setQuestion] = useState<string>("");
   const [askLoading, setAskLoading] = useState<boolean>(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -188,9 +198,9 @@ export default function App() {
   const [semanticLoading, setSemanticLoading] = useState<boolean>(true);
   const [semanticError, setSemanticError] = useState<string | null>(null);
 
-  const [validationTableFilter, setValidationTableFilter] = useState<
+  const [validationTableFilter, setValidationTableFilter] = useUrlParam<
     string | null
-  >(null);
+  >("vtable", null);
 
   /** Le serveur est la seule source de vérité : on remplace tout d'un coup. */
   const applyValidationState = useCallback((state: ValidationState) => {
@@ -326,7 +336,7 @@ export default function App() {
         setAskLoading(false);
       }
     },
-    [fetchBackendData, healthFailed, setHistory],
+    [fetchBackendData, healthFailed, setActiveView, setHistory],
   );
 
   const handleOpenEntry = useCallback(
@@ -338,7 +348,7 @@ export default function App() {
       setActiveView("ask");
       setCompilationOpen(openCompilation ? true : !entry.result.kpi);
     },
-    [],
+    [setActiveView],
   );
 
   const handleRerunQuestion = useCallback(
@@ -400,14 +410,17 @@ export default function App() {
     void runValidation(resetAllValidations);
   }, [runValidation]);
 
-  const handleGoToValidation = useCallback((tableName?: string) => {
-    setValidationTableFilter(tableName ?? null);
-    setActiveView("validation");
-  }, []);
+  const handleGoToValidation = useCallback(
+    (tableName?: string) => {
+      setValidationTableFilter(tableName ?? null);
+      setActiveView("validation");
+    },
+    [setActiveView, setValidationTableFilter],
+  );
 
   const handleClearTableFilter = useCallback(() => {
     setValidationTableFilter(null);
-  }, []);
+  }, [setValidationTableFilter]);
 
   const apiStatus: ApiConnectionStatus = useMemo(() => {
     if (healthChecking && !health) {
@@ -426,8 +439,9 @@ export default function App() {
     [semantic, validations],
   );
 
-  const databaseLabel = semantic
-    ? `${semantic.mld.database} · ${semantic.mld.db_type}`
+  const databaseName = semantic?.mld.database ?? null;
+  const databaseDialect = semantic
+    ? (DIALECT_LABELS[semantic.mld.db_type] ?? semantic.mld.db_type)
     : null;
 
   const compilationErrors = useMemo(
@@ -459,8 +473,8 @@ export default function App() {
         void fetchBackendData();
       }}
       pendingValidationCount={pendingValidationCount}
-      historyCount={history.length}
-      databaseLabel={databaseLabel}
+      databaseName={databaseName}
+      databaseDialect={databaseDialect}
     >
       {activeView === "ask" && healthFailed && !askError ? (
         <div className="alert-banner" role="alert">
@@ -523,21 +537,27 @@ export default function App() {
 
                 {askLoading ? (
                   <div
-                    className="pane-card pane-pad stack-sm"
+                    className="pane-card kpi-card"
                     aria-busy="true"
                     aria-live="polite"
+                    aria-label="Compilation et exécution en cours"
                   >
-                    <div className="cluster-between">
-                      <span className="badge badge-accent">
-                        Compilation et exécution…
-                      </span>
-                      <span className="section-meta mono">
-                        NL → DSL → SQL → KPI
-                      </span>
+                    <div className="pane-card-header">
+                      <div
+                        className="skeleton skeleton-line"
+                        style={{ width: "36%", height: 18 }}
+                      />
+                      <div
+                        className="skeleton skeleton-line"
+                        style={{ width: 160, height: 28 }}
+                      />
                     </div>
-                    <div className="skeleton skeleton-line-sm" />
-                    <div className="skeleton skeleton-line" />
-                    <div className="skeleton skeleton-block" />
+                    <div className="kpi-body stack-sm">
+                      <div
+                        className="skeleton skeleton-block"
+                        style={{ flex: 1, minHeight: 220 }}
+                      />
+                    </div>
                   </div>
                 ) : null}
 
@@ -565,9 +585,12 @@ export default function App() {
                         </strong>
                         <p>
                           {compilationErrors[0]
-                            ? `${compilationErrors[0].phase.toUpperCase()}${
+                            ? `${
+                                PHASE_LABELS[compilationErrors[0].phase] ??
+                                compilationErrors[0].phase
+                              }${
                                 compilationErrors[0].line != null
-                                  ? ` · ligne ${compilationErrors[0].line}`
+                                  ? `, ligne ${compilationErrors[0].line}`
                                   : ""
                               } : ${compilationErrors[0].message}`
                             : "Le script DSL généré n'a pas pu être compilé en requête SQL exécutable."}
@@ -579,7 +602,7 @@ export default function App() {
                           className="btn btn-sm btn-secondary"
                           onClick={() => setCompilationOpen(true)}
                         >
-                          Compilation
+                          Afficher la compilation
                         </button>
                       ) : null}
                     </div>

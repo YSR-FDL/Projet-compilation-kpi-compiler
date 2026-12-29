@@ -61,10 +61,6 @@ export default function QuestionForm({
         {centered && (
           <div className="qf-intro">
             <h1>Posez une question, obtenez un KPI</h1>
-            <p>
-              Votre question est traduite en script, compilée en SQL, puis
-              affichée sous forme de chiffre, de graphique ou de tableau.
-            </p>
           </div>
         )}
 
@@ -84,7 +80,7 @@ export default function QuestionForm({
             className="prompt-bar-input"
             value={value}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder="Posez votre question…"
+            placeholder="Ex. : salaire moyen par département"
             disabled={loading}
             autoComplete="off"
             aria-invalid={tooShortWarning || undefined}

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
+import { useUrlParam } from "../hooks/useUrlParam";
 import type {
   Column,
   ColumnRole,
   ColumnSemantics,
-  Dialect,
   ForeignKey,
   SemanticModel,
   Table,
@@ -11,6 +11,7 @@ import type {
   ValidationMap,
   ValidationStatus,
 } from "../types/ui";
+import { DIALECT_LABELS } from "../utils/labels";
 import "./DataViews.css";
 
 export type SchemaViewProps = {
@@ -55,11 +56,18 @@ interface SchemaRelation {
   toColumns: string[];
 }
 
-const DIALECT_LABELS: Record<Dialect, string> = {
-  postgresql: "PostgreSQL",
-  oracle: "Oracle",
-  mysql: "MySQL",
-};
+const VALID_ROLE_FILTERS = new Set<string>([
+  "all",
+  "measure",
+  "dimension",
+  "temporal",
+  "identifier",
+  "descriptive",
+]);
+
+function isRoleFilter(raw: string): raw is RoleFilter {
+  return VALID_ROLE_FILTERS.has(raw);
+}
 
 const ROLE_OPTIONS: { value: RoleFilter; label: string }[] = [
   { value: "all", label: "Tous" },
@@ -70,12 +78,12 @@ const ROLE_OPTIONS: { value: RoleFilter; label: string }[] = [
   { value: "descriptive", label: "Descriptif" },
 ];
 
-const ROLE_META: Record<ColumnRole, { label: string; badgeClass: string }> = {
-  measure: { label: "Mesure", badgeClass: "badge-accent" },
-  dimension: { label: "Dimension", badgeClass: "badge-info" },
-  temporal: { label: "Temporel", badgeClass: "badge-warning" },
-  identifier: { label: "Identifiant", badgeClass: "badge-neutral" },
-  descriptive: { label: "Descriptif", badgeClass: "badge-neutral" },
+const ROLE_LABELS: Record<ColumnRole, string> = {
+  measure: "Mesure",
+  dimension: "Dimension",
+  temporal: "Temporel",
+  identifier: "Identifiant",
+  descriptive: "Descriptif",
 };
 
 const STATUS_DOT: Record<ValidationStatus, { label: string; dotClass: string }> = {
@@ -119,25 +127,22 @@ export default function SchemaView({
   onRetry,
   onGoToValidation,
 }: SchemaViewProps) {
-  const [selectedTableName, setSelectedTableName] = useState<string | null>(
+  const [selectedTableName, setSelectedTableName] = useUrlParam<string | null>(
+    "table",
     null,
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const [roleFilter, setRoleFilter] = useUrlParam<RoleFilter>("role", "all", {
+    validate: isRoleFilter,
+  });
 
   const threshold = semantic?.threshold ?? 0.7;
 
-  const { enrichedTables, relations, stats } = useMemo(() => {
+  const { enrichedTables, relations } = useMemo(() => {
     if (!semantic) {
       return {
         enrichedTables: [] as EnrichedTable[],
         relations: [] as SchemaRelation[],
-        stats: {
-          tableCount: 0,
-          columnCount: 0,
-          fkCount: 0,
-          avgConfidence: null as number | null,
-        },
       };
     }
 
@@ -147,9 +152,6 @@ export default function SchemaView({
     }
 
     const allRelations: SchemaRelation[] = [];
-    const confidenceScores: number[] = [];
-    let totalColumns = 0;
-    let totalFks = 0;
 
     const tables: EnrichedTable[] = semantic.mld.tables.map((table) => {
       const tSem = semByTable.get(table.name) ?? null;
@@ -163,9 +165,6 @@ export default function SchemaView({
 
       const pkSet = new Set(table.primary_key);
       const tConfidence = tSem?.confidence ?? null;
-      if (tConfidence !== null) {
-        confidenceScores.push(tConfidence);
-      }
 
       const tStatus = computeStatus(
         tOverride?.status,
@@ -177,7 +176,6 @@ export default function SchemaView({
       let tablePending = tStatus === "pending" ? 1 : 0;
 
       for (const [idx, fk] of table.foreign_keys.entries()) {
-        totalFks += 1;
         allRelations.push({
           id: `${table.name}-${fk.columns.join(",")}-${fk.references_table}-${idx}`,
           fromTable: table.name,
@@ -188,14 +186,10 @@ export default function SchemaView({
       }
 
       const enrichedCols: EnrichedColumn[] = table.columns.map((col) => {
-        totalColumns += 1;
         const cSem = colSemMap.get(col.name) ?? null;
         const key = `${table.name}.${col.name}`;
         const cOverride = validations[key];
         const cConfidence = cSem?.confidence ?? null;
-        if (cConfidence !== null) {
-          confidenceScores.push(cConfidence);
-        }
 
         const cStatus = computeStatus(
           cOverride?.status,
@@ -236,21 +230,9 @@ export default function SchemaView({
       };
     });
 
-    const avgConfidence =
-      confidenceScores.length > 0
-        ? confidenceScores.reduce((acc, v) => acc + v, 0) /
-          confidenceScores.length
-        : null;
-
     return {
       enrichedTables: tables,
       relations: allRelations,
-      stats: {
-        tableCount: tables.length,
-        columnCount: totalColumns,
-        fkCount: totalFks,
-        avgConfidence,
-      },
     };
   }, [semantic, validations]);
 
@@ -398,6 +380,10 @@ export default function SchemaView({
       <section className="view-stage">
         <div className="pane-card dv-empty-pane">
           <span className="dv-empty-title">Aucune table détectée</span>
+          <span className="dv-empty-sub">
+            Aucune table n&apos;a été trouvée dans le schéma. Vérifiez la
+            connexion puis actualisez.
+          </span>
           <button
             type="button"
             className="btn btn-sm btn-secondary"
@@ -412,24 +398,14 @@ export default function SchemaView({
 
   const dialectLabel =
     DIALECT_LABELS[semantic.mld.db_type] ?? semantic.mld.db_type;
-  const avgPct =
-    stats.avgConfidence !== null
-      ? `${Math.round(stats.avgConfidence * 100)}%`
-      : "—";
 
   return (
     <section className="view-stage" aria-label="Schéma de la base de données">
       {/* Compact Single Toolbar */}
       <div className="toolbar-row">
         <div className="dv-toolbar-group">
-          <span className="badge badge-neutral badge-mono">
-            {semantic.mld.database}
-          </span>
-          <span className="badge badge-accent">{dialectLabel}</span>
-          <span className="dv-toolbar-meta">
-            {stats.tableCount} {stats.tableCount > 1 ? "tables" : "table"} ·{" "}
-            {stats.columnCount} col. · {stats.fkCount} FK · {avgPct}
-          </span>
+          <span className="dv-db-name mono">{semantic.mld.database}</span>
+          <span className="dv-toolbar-meta">{dialectLabel}</span>
         </div>
 
         <div className={`dv-search${searchQuery ? " has-value" : ""}`}>
@@ -489,7 +465,9 @@ export default function SchemaView({
       {/* Split Pane: Table List + FK Footer | Columns Table */}
       {filteredTables.length === 0 ? (
         <div className="pane-card dv-empty-pane">
-          <span className="dv-empty-title">Aucun élément trouvé</span>
+          <span className="dv-empty-title">
+            Aucune table ou colonne ne correspond aux filtres.
+          </span>
           <button
             type="button"
             className="btn btn-sm btn-secondary"
@@ -587,27 +565,12 @@ export default function SchemaView({
                     <h2 className="dv-schema-table-heading">
                       {selectedTable.table.name}
                     </h2>
-                    {selectedTable.confidence !== null && (
-                      <span
-                        className={`dv-conf-pill ${confidenceTone(
-                          Math.max(0, Math.min(1, selectedTable.confidence)),
-                          threshold,
-                        )}`}
-                      >
-                        {Math.round(
-                          Math.max(0, Math.min(1, selectedTable.confidence)) *
-                            100,
-                        )}
-                        %
+                    {visibleColumns.length !== selectedTable.columns.length && (
+                      <span className="dv-toolbar-meta">
+                        {visibleColumns.length} / {selectedTable.columns.length}{" "}
+                        col.
                       </span>
                     )}
-                    <span className="dv-toolbar-meta">
-                      {visibleColumns.length}
-                      {visibleColumns.length !== selectedTable.columns.length
-                        ? ` / ${selectedTable.columns.length}`
-                        : ""}{" "}
-                      col.
-                    </span>
                   </div>
 
                   {onGoToValidation && (
@@ -674,19 +637,19 @@ export default function SchemaView({
               </div>
 
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table dv-schema-table">
                   <thead>
                     <tr>
                       <th>Colonne</th>
                       <th>Type</th>
                       <th>Sens métier</th>
                       <th>Rôle</th>
-                      <th>Confiance</th>
+                      <th className="is-numeric">Confiance</th>
                     </tr>
                   </thead>
                   <tbody>
                     {visibleColumns.map((col) => {
-                      const roleInfo = col.role ? ROLE_META[col.role] : null;
+                      const roleLabel = col.role ? ROLE_LABELS[col.role] : null;
                       const statusDot = STATUS_DOT[col.status];
                       const conf =
                         col.confidence !== null
@@ -720,7 +683,7 @@ export default function SchemaView({
                                 </button>
                               ))}
                               {!col.column.nullable && (
-                                <span className="dv-synonym-chip mono">
+                                <span className="dv-not-null mono">
                                   NOT NULL
                                 </span>
                               )}
@@ -742,24 +705,15 @@ export default function SchemaView({
                                 )}
                               </span>
                               {col.synonyms.length > 0 && (
-                                <div className="dv-synonym-list">
-                                  {col.synonyms.map((syn) => (
-                                    <span
-                                      key={syn}
-                                      className="dv-synonym-chip"
-                                    >
-                                      {syn}
-                                    </span>
-                                  ))}
-                                </div>
+                                <span className="dv-synonym-text">
+                                  {col.synonyms.join(", ")}
+                                </span>
                               )}
                             </div>
                           </td>
                           <td>
-                            {roleInfo ? (
-                              <span className={`badge ${roleInfo.badgeClass}`}>
-                                {roleInfo.label}
-                              </span>
+                            {roleLabel ? (
+                              <span className="text-secondary">{roleLabel}</span>
                             ) : (
                               <span className="text-faint">—</span>
                             )}
@@ -767,8 +721,17 @@ export default function SchemaView({
                           <td>
                             <div className="dv-conf-cell">
                               <span
-                                className={`status-dot ${statusDot.dotClass}`}
-                                title={statusDot.label}
+                                className={`status-dot ${
+                                  col.status === "auto"
+                                    ? "is-placeholder"
+                                    : statusDot.dotClass
+                                }`}
+                                title={
+                                  col.status === "auto"
+                                    ? undefined
+                                    : statusDot.label
+                                }
+                                aria-hidden="true"
                               />
                               {pct !== null && conf !== null ? (
                                 <span

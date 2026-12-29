@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AskResult, CompileMessage, CompilePhase } from "../types/ui";
+import { PHASE_LABELS } from "../utils/labels";
 import AstTree from "./AstTree";
 import "./CoreViews.css";
 
@@ -19,13 +20,6 @@ const COMPILER_PHASES: readonly CompilePhase[] = [
   "semantic",
   "codegen",
 ];
-
-const PHASE_LABELS: Record<CompilePhase, string> = {
-  lexical: "Lexical",
-  syntax: "Syntaxe",
-  semantic: "Sémantique",
-  codegen: "SQL",
-};
 
 const SQL_KEYWORDS = new Set([
   "SELECT",
@@ -444,16 +438,8 @@ export default function CompilationView({
       <header className="compilation-drawer-header comp-header">
         <div className="comp-header-left">
           <h2 className="comp-drawer-title">Compilation</h2>
-          {result && compilation && (
-            <span
-              className={
-                compilationSucceeded
-                  ? "badge badge-success"
-                  : "badge badge-danger"
-              }
-            >
-              {compilationSucceeded ? "Compilé" : "Erreur"}
-            </span>
+          {result && compilation && !compilationSucceeded && (
+            <span className="badge badge-danger">Erreur</span>
           )}
         </div>
 
@@ -464,7 +450,7 @@ export default function CompilationView({
 
       {!result || !compilation ? (
         <div className="comp-empty" role="status">
-          Aucune compilation
+          Posez une question pour afficher les étapes de compilation.
         </div>
       ) : (
         <>

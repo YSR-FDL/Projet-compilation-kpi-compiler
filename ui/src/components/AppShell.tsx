@@ -18,8 +18,8 @@ export interface AppShellProps {
   mockedModules?: string[];
   onRetryConnection: () => void;
   pendingValidationCount?: number;
-  historyCount?: number;
-  databaseLabel?: string | null;
+  databaseName?: string | null;
+  databaseDialect?: string | null;
   children: ReactNode;
 }
 
@@ -100,8 +100,8 @@ export default function AppShell({
   mockedModules = [],
   onRetryConnection,
   pendingValidationCount = 0,
-  historyCount = 0,
-  databaseLabel = null,
+  databaseName = null,
+  databaseDialect = null,
   children,
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage<boolean>(
@@ -135,7 +135,7 @@ export default function AppShell({
         return {
           dotClass: "status-dot is-success",
           label: "API en ligne",
-          title: "Backend connecté · Cliquer pour actualiser",
+          title: "Actualiser l'état de l'API",
         };
       case "mocked":
         return {
@@ -143,21 +143,21 @@ export default function AppShell({
           label: "Mode aperçu",
           title:
             mockedModules.length > 0
-              ? `API connectée avec modules simulés (${mockedModules.join(", ")}) · Cliquer pour actualiser`
-              : "API connectée en mode aperçu · Cliquer pour actualiser",
+              ? `Modules simulés : ${mockedModules.join(", ")}. Actualiser l'état de l'API`
+              : "API en mode aperçu. Actualiser l'état de l'API",
         };
       case "offline":
         return {
           dotClass: "status-dot is-danger",
           label: "API hors ligne",
-          title: "Impossible de joindre le backend · Cliquer pour réessayer",
+          title: "API hors ligne. Vérifier la connexion",
         };
       case "checking":
       default:
         return {
           dotClass: "status-dot",
           label: "Connexion…",
-          title: "Vérification de la connexion au backend",
+          title: "Vérification de la connexion à l'API",
         };
     }
   })();
@@ -170,13 +170,6 @@ export default function AppShell({
           aria-label={`${pendingValidationCount} validations en attente`}
         >
           {pendingValidationCount}
-        </span>
-      );
-    }
-    if (id === "history" && historyCount > 0) {
-      return (
-        <span className="nav-badge" aria-label={`${historyCount} questions`}>
-          {historyCount}
         </span>
       );
     }
@@ -218,7 +211,6 @@ export default function AppShell({
                   aria-current={isActive ? "page" : undefined}
                   title={`${item.label} (Touche ${item.shortcut})`}
                 >
-                  <Icon name={item.icon} />
                   <span className="nav-item-label">{item.label}</span>
                   {renderBadge(item.id)}
                   <kbd className="nav-kbd" aria-hidden="true">
@@ -229,10 +221,11 @@ export default function AppShell({
             })}
           </nav>
 
-          {databaseLabel ? (
+          {databaseName ? (
             <div className="sidebar-footer">
               <div className="sidebar-status-row" title="Base de données active">
-                <span className="mono truncate">{databaseLabel}</span>
+                <span className="mono truncate">{databaseName}</span>
+                {databaseDialect ? <span>{databaseDialect}</span> : null}
               </div>
             </div>
           ) : null}
@@ -260,7 +253,7 @@ export default function AppShell({
                 className="text-btn"
                 onClick={onRetryConnection}
                 title={statusConfig.title}
-                aria-label={`${statusConfig.label}. Cliquer pour vérifier la connexion`}
+                aria-label={`${statusConfig.label}. Vérifier la connexion`}
               >
                 <span className={statusConfig.dotClass} aria-hidden="true" />
                 <span>{statusConfig.label}</span>
@@ -295,7 +288,6 @@ export default function AppShell({
                     : "Passer au thème sombre"
                 }
               >
-                <Icon name={theme === "dark" ? "sun" : "moon"} />
                 <span>{theme === "dark" ? "Clair" : "Sombre"}</span>
               </button>
             </div>

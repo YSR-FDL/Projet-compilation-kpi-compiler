@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
+import { useUrlParam } from "../hooks/useUrlParam";
 import type {
   Column,
   ColumnRole,
@@ -17,6 +18,19 @@ import type {
   ValidationStatus,
 } from "../types/ui";
 import "./DataViews.css";
+
+const LIST_PAGE_SIZE = 10;
+
+const VALID_STATUS_FILTERS = new Set<string>([
+  "pending",
+  "all",
+  "reviewed",
+  "auto",
+]);
+
+function isStatusFilter(raw: string): raw is StatusFilter {
+  return VALID_STATUS_FILTERS.has(raw);
+}
 
 export type ValidationViewProps = {
   semantic: SemanticModel | null;
@@ -99,19 +113,6 @@ const STATUS_META: Record<
     order: 3,
   },
 };
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return DATE_TIME_FORMATTER.format(date);
-}
 
 function parseSynonyms(raw: string): string[] {
   const seen = new Set<string>();
@@ -205,13 +206,11 @@ function ValidationEditorPane({
       <div className="pane-card-header">
         <div className="dv-val-editor-head-left">
           <span className="dv-val-editor-id">{item.identifier}</span>
-          <span className="badge badge-neutral">
+          <span className="section-meta">
             {item.scope === "table" ? "Table" : "Colonne"}
           </span>
           {item.scope === "column" && item.sqlType && (
-            <span className="badge badge-neutral badge-mono">
-              {item.sqlType}
-            </span>
+            <span className="section-meta mono">{item.sqlType}</span>
           )}
           {item.scope === "column" && item.isPrimaryKey && (
             <span className="badge badge-warning badge-mono">PK</span>
@@ -227,28 +226,22 @@ function ValidationEditorPane({
               </span>
             ))}
           {item.scope === "table" && item.columnCount !== undefined && (
-            <span className="badge badge-neutral">
-              {item.columnCount} col.
-            </span>
+            <span className="section-meta">{item.columnCount} col.</span>
           )}
         </div>
 
         <div className="dv-val-editor-head-right">
-          <div
-            className="confidence-meter"
+          <span
+            className={`dv-conf-pill ${confidenceTone(clampedConf, threshold)}`}
             title={`Confiance : ${pct}%`}
           >
-            <div className="confidence-track" aria-hidden="true">
-              <div
-                className={`confidence-fill ${confidenceTone(clampedConf, threshold)}`}
-                style={{ width: "100%", transform: `scaleX(${clampedConf})` }}
-              />
-            </div>
-            <span className="confidence-value">{pct}%</span>
-          </div>
-          <span className={`badge ${statusInfo.badgeClass}`}>
-            {statusInfo.label}
+            {pct}%
           </span>
+          {item.status !== "auto" && (
+            <span className={`badge ${statusInfo.badgeClass}`}>
+              {statusInfo.label}
+            </span>
+          )}
         </div>
       </div>
 
@@ -266,7 +259,6 @@ function ValidationEditorPane({
             className="input"
             value={draftMeaning}
             onChange={(e) => setDraftMeaning(e.target.value)}
-            placeholder="Libellé métier…"
             required
           />
         </div>
@@ -329,11 +321,6 @@ function ValidationEditorPane({
               Réinitialiser
             </button>
           )}
-          {item.hasOverride && item.updatedAt && (
-            <span className="dv-val-footer-meta">
-              {formatTimestamp(item.updatedAt)}
-            </span>
-          )}
         </div>
 
         <div className="dv-val-footer-right">
@@ -362,10 +349,18 @@ export default function ValidationView({
   initialTableFilter,
   onClearTableFilter,
 }: ValidationViewProps) {
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
+  const [statusFilter, setStatusFilter] = useUrlParam<StatusFilter>(
+    "vstatus",
+    "pending",
+    { validate: isStatusFilter },
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [visibleSliceState, setVisibleSliceState] = useState<{
+    filterKey: string;
+    count: number;
+  }>({ filterKey: "", count: LIST_PAGE_SIZE });
 
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -511,6 +506,12 @@ export default function ValidationView({
     });
   }, [tableScopedItems, statusFilter, normalizedQuery]);
 
+  const filterKey = `${statusFilter}::${initialTableFilter ?? ""}::${normalizedQuery}`;
+  const visibleLimit =
+    visibleSliceState.filterKey === filterKey
+      ? visibleSliceState.count
+      : LIST_PAGE_SIZE;
+
   const effectiveSelectedKey = useMemo(() => {
     if (
       selectedKey &&
@@ -520,6 +521,19 @@ export default function ValidationView({
     }
     return visibleItems[0]?.key ?? null;
   }, [visibleItems, selectedKey]);
+
+  const selectedIndex = useMemo(
+    () => visibleItems.findIndex((item) => item.key === effectiveSelectedKey),
+    [visibleItems, effectiveSelectedKey],
+  );
+
+  const effectiveLimit =
+    selectedIndex >= visibleLimit ? selectedIndex + 1 : visibleLimit;
+  const displayedItems = useMemo(
+    () => visibleItems.slice(0, effectiveLimit),
+    [visibleItems, effectiveLimit],
+  );
+  const remainingItemCount = visibleItems.length - displayedItems.length;
 
   const selectedItem = useMemo(
     () => visibleItems.find((item) => item.key === effectiveSelectedKey) ?? null,
@@ -660,6 +674,10 @@ export default function ValidationView({
       <section className="view-stage">
         <div className="pane-card dv-empty-pane">
           <span className="dv-empty-title">Aucun élément à valider</span>
+          <span className="dv-empty-sub">
+            Le modèle sémantique ne contient aucun élément à valider. Actualisez
+            après le chargement du schéma.
+          </span>
           <button
             type="button"
             className="btn btn-sm btn-secondary"
@@ -791,6 +809,10 @@ export default function ValidationView({
           {statusFilter === "pending" && !normalizedQuery ? (
             <>
               <span className="dv-empty-title">Tout est validé</span>
+              <span className="dv-empty-sub">
+                Tous les éléments sont validés. Vous pouvez consulter
+                l&apos;ensemble du modèle.
+              </span>
               <div className="cluster">
                 <button
                   type="button"
@@ -812,7 +834,9 @@ export default function ValidationView({
             </>
           ) : (
             <>
-              <span className="dv-empty-title">Aucun résultat</span>
+              <span className="dv-empty-title">
+                Aucun élément ne correspond aux filtres.
+              </span>
               <div className="cluster">
                 <button
                   type="button"
@@ -846,7 +870,7 @@ export default function ValidationView({
               role="listbox"
               aria-label="Éléments sémantiques"
             >
-              {visibleItems.map((item) => {
+              {displayedItems.map((item) => {
                 const active = item.key === effectiveSelectedKey;
                 const statusInfo = STATUS_META[item.status];
                 const clampedConf = Math.max(0, Math.min(1, item.confidence));
@@ -872,8 +896,14 @@ export default function ValidationView({
                     }}
                   >
                     <span
-                      className={`status-dot ${statusInfo.dotClass}`}
-                      title={statusInfo.label}
+                      className={`status-dot ${
+                        item.status === "auto"
+                          ? "is-placeholder"
+                          : statusInfo.dotClass
+                      }`}
+                      title={
+                        item.status === "auto" ? undefined : statusInfo.label
+                      }
                       aria-hidden="true"
                     />
                     <div className="dv-val-row-main">
@@ -901,6 +931,23 @@ export default function ValidationView({
                   </div>
                 );
               })}
+              {remainingItemCount > 0 && (
+                <div className="list-show-more">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() =>
+                      setVisibleSliceState({
+                        filterKey,
+                        count: effectiveLimit + LIST_PAGE_SIZE,
+                      })
+                    }
+                  >
+                    Afficher plus ({remainingItemCount}{" "}
+                    {remainingItemCount > 1 ? "restants" : "restant"})
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
