@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { BackgroundCanvas } from "./BackgroundCanvas";
+import Icon, { type IconName } from "./Icon";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { ThemeMode, ViewId } from "../types/ui";
 
@@ -27,6 +28,7 @@ interface NavConfig {
   label: string;
   shortLabel: string;
   shortcut: string;
+  icon: IconName;
 }
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "kpi-compiler.sidebar-collapsed.v1";
@@ -34,27 +36,31 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = "kpi-compiler.sidebar-collapsed.v1";
 const NAV_ITEMS: readonly NavConfig[] = [
   {
     id: "ask",
-    label: "Home",
-    shortLabel: "Home",
+    label: "Accueil",
+    shortLabel: "Accueil",
     shortcut: "1",
+    icon: "home",
   },
   {
     id: "schema",
     label: "Schéma BDD",
     shortLabel: "Schéma",
     shortcut: "2",
+    icon: "database",
   },
   {
     id: "validation",
     label: "Validation",
     shortLabel: "Validation",
     shortcut: "3",
+    icon: "check",
   },
   {
     id: "history",
     label: "Historique",
     shortLabel: "Historique",
     shortcut: "4",
+    icon: "history",
   },
 ];
 
@@ -212,6 +218,7 @@ export default function AppShell({
                   aria-current={isActive ? "page" : undefined}
                   title={`${item.label} (Touche ${item.shortcut})`}
                 >
+                  <Icon name={item.icon} />
                   <span className="nav-item-label">{item.label}</span>
                   {renderBadge(item.id)}
                   <kbd className="nav-kbd" aria-hidden="true">
@@ -288,7 +295,8 @@ export default function AppShell({
                     : "Passer au thème sombre"
                 }
               >
-                {theme === "dark" ? "Clair" : "Sombre"}
+                <Icon name={theme === "dark" ? "sun" : "moon"} />
+                <span>{theme === "dark" ? "Clair" : "Sombre"}</span>
               </button>
             </div>
           </header>
@@ -313,8 +321,11 @@ export default function AppShell({
               onClick={() => onSelectView(item.id)}
               aria-current={isActive ? "page" : undefined}
             >
-              <span className="truncate">{item.shortLabel}</span>
-              {badge}
+              <Icon name={item.icon} />
+              <span className="mobile-nav-label">
+                <span className="truncate">{item.shortLabel}</span>
+                {badge}
+              </span>
             </button>
           );
         })}

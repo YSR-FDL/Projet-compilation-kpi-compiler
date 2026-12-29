@@ -50,6 +50,23 @@ function isBoolean(value: unknown): value is boolean {
   return typeof value === "boolean";
 }
 
+const API_UNREACHABLE_MESSAGE =
+  "L'API est injoignable. Vérifiez que le serveur est démarré, puis réessayez.";
+const API_INTERNAL_ERROR_MESSAGE =
+  "L'API a rencontré une erreur interne en traitant la demande. Consultez les journaux du serveur, puis réessayez.";
+
+/** fetch() rejette avec un TypeError quand aucune réponse lisible n'est reçue. */
+function isNetworkError(err: unknown): boolean {
+  return err instanceof TypeError;
+}
+
+function describeError(err: unknown, fallback: string): string {
+  if (isNetworkError(err)) {
+    return API_UNREACHABLE_MESSAGE;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
+
 function createEntryId(): string {
   if (
     typeof crypto !== "undefined" &&
@@ -181,9 +198,10 @@ export default function App() {
       setSemanticError(null);
     } else {
       setSemanticError(
-        semanticOutcome.reason instanceof Error
-          ? semanticOutcome.reason.message
-          : "Impossible de charger le modèle sémantique.",
+        describeError(
+          semanticOutcome.reason,
+          "Impossible de charger le modèle sémantique.",
+        ),
       );
     }
     setSemanticLoading(false);
@@ -216,9 +234,10 @@ export default function App() {
         setSemanticError(null);
       } else {
         setSemanticError(
-          semanticOutcome.reason instanceof Error
-            ? semanticOutcome.reason.message
-            : "Impossible de charger le modèle sémantique.",
+          describeError(
+          semanticOutcome.reason,
+          "Impossible de charger le modèle sémantique.",
+        ),
         );
       }
       setSemanticLoading(false);
@@ -258,17 +277,32 @@ export default function App() {
         if (!result.kpi) {
           setCompilationOpen(true);
         }
+        if (healthFailed) {
+          void fetchBackendData();
+        }
       } catch (err) {
-        setAskError(
-          err instanceof Error
-            ? err.message
-            : "Erreur inconnue lors de l'appel à l'API.",
+        let message = describeError(
+          err,
+          "Erreur inconnue lors de l'appel à l'API.",
         );
+        if (isNetworkError(err)) {
+          // Une erreur 500 sans en-têtes CORS ressemble à une panne réseau :
+          // /health permet de distinguer les deux et de mettre le badge à jour.
+          try {
+            setHealth(await getHealth());
+            setHealthFailed(false);
+            message = API_INTERNAL_ERROR_MESSAGE;
+          } catch {
+            setHealth(null);
+            setHealthFailed(true);
+          }
+        }
+        setAskError(message);
       } finally {
         setAskLoading(false);
       }
     },
-    [setHistory],
+    [fetchBackendData, healthFailed, setHistory],
   );
 
   const handleOpenEntry = useCallback(
@@ -338,16 +372,16 @@ export default function App() {
   }, []);
 
   const apiStatus: ApiConnectionStatus = useMemo(() => {
-    if (healthChecking && !health && !healthFailed) {
+    if (healthChecking && !health) {
       return "checking";
     }
     if (health) {
-      return Array.isArray(health.mocked) && health.mocked.length > 0
+      return Array.isArray(health.mocked_modules) && health.mocked_modules.length > 0
         ? "mocked"
         : "online";
     }
     return "offline";
-  }, [health, healthChecking, healthFailed]);
+  }, [health, healthChecking]);
 
   const pendingValidationCount = useMemo(
     () => countPendingValidations(semantic, validations),
@@ -382,7 +416,7 @@ export default function App() {
       bgPaused={bgPaused}
       onToggleBgPaused={() => setBgPaused((prev) => !prev)}
       apiStatus={apiStatus}
-      mockedModules={health?.mocked}
+      mockedModules={health?.mocked_modules}
       onRetryConnection={() => {
         void fetchBackendData();
       }}
@@ -390,6 +424,23 @@ export default function App() {
       historyCount={history.length}
       databaseLabel={databaseLabel}
     >
+      {activeView === "ask" && healthFailed && !askError ? (
+        <div className="alert-banner" role="alert">
+          <div className="stack-sm min-w-0" style={{ flex: 1 }}>
+            <strong>Connexion impossible</strong>
+            <p>{API_UNREACHABLE_MESSAGE}</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => void fetchBackendData()}
+            disabled={healthChecking}
+          >
+            {healthChecking ? "Connexion…" : "Réessayer"}
+          </button>
+        </div>
+      ) : null}
+
       {activeView === "ask" ? (
         isHomeEmpty ? (
           <QuestionForm

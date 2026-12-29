@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AskResult, CompileMessage, CompilePhase } from "../types/ui";
+import AstTree from "./AstTree";
 import "./CoreViews.css";
 
 export type CompilationViewProps = {
@@ -685,14 +686,12 @@ export default function CompilationView({
                 </div>
               )
             ) : hasAst ? (
-              <section className="code-panel" aria-label="AST JSON">
+              <section className="code-panel" aria-label="Arbre syntaxique">
                 <div className="code-panel-header">
                   <span className="code-panel-title">AST</span>
                   <CopyButton text={formattedAst} />
                 </div>
-                <pre className="comp-ast-pre">
-                  <code>{formattedAst}</code>
-                </pre>
+                <AstTree key={resultSignature} value={ast} />
               </section>
             ) : (
               <div className="comp-empty-inline" role="status">

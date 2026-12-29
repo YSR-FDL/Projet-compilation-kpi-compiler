@@ -22,6 +22,15 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
 
 
+class HealthStatus(BaseModel):
+    """Réponse de GET /health."""
+    status: str
+    mocked_modules: list[str]
+
+
+
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Au démarrage : construire le pipeline et préparer la base (étapes 1-2)."""
@@ -43,10 +52,10 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-@app.get("/health")
-def health() -> dict:
+@app.get("/health", response_model=HealthStatus)
+def health() -> HealthStatus:
     """Vérifie que l'API tourne et indique les modules simulés."""
-    return {"status": "ok", "mocked_modules": sorted(mocked_modules())}
+    return HealthStatus(status="ok", mocked_modules=sorted(mocked_modules()))
 
 
 @app.get("/semantic", response_model=SemanticModel)

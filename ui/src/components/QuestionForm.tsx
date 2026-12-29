@@ -11,6 +11,12 @@ export type QuestionFormProps = {
 
 const MIN_QUESTION_LENGTH = 3;
 
+const EXAMPLE_QUESTIONS: readonly string[] = [
+  "Quelle est la masse salariale par département ?",
+  "Quel est le salaire moyen par métier ?",
+  "Combien d'employés compte chaque département ?",
+];
+
 export default function QuestionForm({
   value,
   onChange,
@@ -52,6 +58,16 @@ export default function QuestionForm({
   return (
     <div className={centered ? "qf-wrapper is-centered" : "qf-wrapper"}>
       <div className="qf-inner">
+        {centered && (
+          <div className="qf-intro">
+            <h1>Posez une question, obtenez un KPI</h1>
+            <p>
+              Votre question est traduite en script, compilée en SQL, puis
+              affichée sous forme de chiffre, de graphique ou de tableau.
+            </p>
+          </div>
+        )}
+
         <form
           className="prompt-bar"
           onSubmit={handleSubmit}
@@ -99,6 +115,23 @@ export default function QuestionForm({
           <p id="kpi-question-hint" className="qf-feedback" role="status">
             Minimum {MIN_QUESTION_LENGTH} caractères.
           </p>
+        )}
+
+        {centered && (
+          <ul className="qf-examples" aria-label="Exemples de questions">
+            {EXAMPLE_QUESTIONS.map((example) => (
+              <li key={example}>
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => onSubmit(example)}
+                  disabled={loading}
+                >
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

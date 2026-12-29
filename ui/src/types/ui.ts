@@ -60,11 +60,7 @@ export interface ValidationOverride {
 export type ValidationMap = Record<string, ValidationOverride>;
 
 /** État renvoyé par GET /health */
-export interface HealthStatus {
-  status: string;
-  mocked?: string[];
-  [key: string]: unknown;
-}
+export type HealthStatus = components["schemas"]["HealthStatus"];
 
 /** Métadonnées d'un élément de navigation */
 export interface NavItemMeta {

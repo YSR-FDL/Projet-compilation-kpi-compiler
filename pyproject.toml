@@ -16,6 +16,7 @@ dependencies = [
     "psycopg[binary]>=3.3.11",
     "sqlalchemy>=2.1.10",
     "pymysql>=1.2.4",
+    "app>=0.0.1",
 ]
 
 

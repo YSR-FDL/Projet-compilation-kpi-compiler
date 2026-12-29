@@ -200,6 +200,16 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HealthStatus
+         * @description Réponse de GET /health.
+         */
+        HealthStatus: {
+            /** Status */
+            status: string;
+            /** Mocked Modules */
+            mocked_modules: string[];
+        };
         /** KpiResult */
         KpiResult: {
             /** Title */
@@ -348,9 +358,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HealthStatus"];
                 };
             };
         };

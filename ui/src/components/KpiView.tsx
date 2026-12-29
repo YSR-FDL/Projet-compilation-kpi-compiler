@@ -266,7 +266,7 @@ export default function KpiView({
       kpi.columns.forEach((col, idx) => {
         const raw = row[idx];
         if (resolvedYIndices.includes(idx)) {
-          record[col] = parseNumeric(raw) ?? 0;
+          record[col] = parseNumeric(raw);
         } else if (raw === null || raw === undefined) {
           record[col] = "—";
         } else {

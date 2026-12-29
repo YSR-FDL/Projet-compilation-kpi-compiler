@@ -39,6 +39,12 @@ wheels = [
 ]
 
 [[package]]
+name = "app"
+version = "0.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/11/f386fe5dedd254167f16cca77427eeb6ac0918e344ae881bcdec8057b3d5/app-0.0.1.zip", hash = "sha256:214549e746d777292d807eec7713c2cea332e08e037c923cd61ee1d5ab7a127f", size = 2160, upload-time = "2016-07-27T07:30:28.762Z" }
+
+[[package]]
 name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -343,6 +349,7 @@ name = "projet-compilation-kpi-compiler"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "app" },
     { name = "fastapi" },
     { name = "oracledb" },
     { name = "psycopg", extra = ["binary"] },
@@ -360,6 +367,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "app", specifier = ">=0.0.1" },
     { name = "fastapi" },
     { name = "oracledb", specifier = ">=26.2.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11" },

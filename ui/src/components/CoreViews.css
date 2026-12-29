@@ -52,6 +52,28 @@
   max-width: 660px;
 }
 
+.qf-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  text-align: center;
+}
+
+.qf-intro p {
+  color: var(--text-secondary);
+}
+
+.qf-examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .qf-clear-btn {
   flex-shrink: 0;
   color: var(--text-muted);
@@ -99,6 +121,9 @@
 }
 
 .kpi-toolbar {
+  /* .toolbar-row interdit le rétrécissement : sans ceci, pas de retour à la ligne */
+  flex-shrink: 1;
+  min-width: 0;
   justify-content: flex-end;
 }
 
@@ -347,8 +372,8 @@
 
 /* Compact 5-step horizontal status strip */
 .comp-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
@@ -356,6 +381,7 @@
 }
 
 .comp-step {
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -604,10 +630,57 @@
   color: var(--text-muted);
 }
 
-.comp-ast-pre {
+.ast-tree {
+  padding: var(--space-3);
+  font-family: var(--font-mono);
   font-size: 0.78125rem;
   line-height: 1.5;
-  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.ast-summary {
+  padding: 3px 4px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ast-summary > span + span {
+  margin-left: var(--space-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ast-summary:hover {
+    background: var(--bg-subtle);
+  }
+}
+
+.ast-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.ast-children {
+  margin-left: 8px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
+}
+
+.ast-leaf {
+  padding: 3px 4px;
+}
+
+.ast-key {
+  color: var(--text-secondary);
+}
+
+.ast-name {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.ast-count {
+  color: var(--text-muted);
 }
 
 /* --------------------------------------------------------------------------
@@ -641,7 +714,12 @@
     height: auto;
   }
 
+  .kpi-toolbar {
+    justify-content: flex-start;
+  }
+
   .comp-strip {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
