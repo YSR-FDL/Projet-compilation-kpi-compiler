@@ -104,7 +104,7 @@
 .pane-card,
 .compilation-drawer,
 .surface-card {
-  border-radius: 26px;
+  border-radius: 20px;
   background: var(--uiv-card-bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -764,7 +764,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .uiv-poda-action-border::before {
+  .uiv-poda-action-border::before,
+  .uiv-loader::after,
+  .uiv-vtab:hover::after,
+  .uiv-vtab-debris {
     animation: none;
   }
 
@@ -774,5 +777,778 @@
   .uiv-poda-border::before,
   .uiv-tab-indicator {
     transition: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Theme Toggle Switch (Sun / Moon, color-adapted)
+   From Uiverse.io by jubayer-10 - https://uiverse.io/jubayer-10/lovely-treefrog-86
+   MIT License, Copyright (c) jubayer-10 (MD Jubayer Hossain)
+   -------------------------------------------------------------------------- */
+
+.uiv-theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.uiv-theme-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.uiv-theme-switch-track {
+  position: relative;
+  width: 60px;
+  height: 28px;
+  background: #fcfbf8;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgba(22, 24, 26, 0.08);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.uiv-theme-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #0f766e, #14b8a6);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.32);
+  transition: all 0.3s ease;
+}
+
+.uiv-theme-switch:active .uiv-theme-switch-track::after {
+  width: 28px;
+}
+
+.uiv-theme-switch-input:checked + .uiv-theme-switch-track {
+  background: #272c32;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.uiv-theme-switch-input:checked + .uiv-theme-switch-track::after {
+  left: 55px;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, #134e4a, #0f766e);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.uiv-theme-switch-input:focus-visible + .uiv-theme-switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.uiv-theme-switch-sun {
+  position: absolute;
+  left: 7px;
+  width: 14px;
+  height: 14px;
+  fill: #fcfbf8;
+  pointer-events: none;
+  transition: opacity 0.3s ease, fill 0.3s ease;
+}
+
+.uiv-theme-switch-input:checked ~ .uiv-theme-switch-sun {
+  opacity: 0.55;
+  fill: #aeb3ba;
+}
+
+.uiv-theme-switch-moon {
+  position: absolute;
+  right: 7px;
+  width: 14px;
+  height: 14px;
+  fill: #474b50;
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity 0.3s ease, fill 0.3s ease;
+}
+
+.uiv-theme-switch-input:checked ~ .uiv-theme-switch-moon {
+  opacity: 0.95;
+  fill: #5eead4;
+}
+
+/* --------------------------------------------------------------------------
+   7. Background Animation Play / Pause Button (color-adapted)
+   From Uiverse.io by bbaginuk - https://uiverse.io/bbaginuk/quiet-lionfish-18
+   MIT License, Copyright (c) bbaginuk
+   -------------------------------------------------------------------------- */
+
+.uiv-play-toggle {
+  --uiv-play-color: var(--text-secondary);
+  --uiv-play-size: 14px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--uiv-play-size);
+  user-select: none;
+  fill: var(--uiv-play-color);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, fill 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .uiv-play-toggle:hover {
+    background: var(--bg-subtle);
+    fill: var(--accent-text);
+  }
+}
+
+.uiv-play-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.uiv-play-toggle .uiv-play-icon {
+  position: absolute;
+  animation: uiv-keyframes-fill 0.3s;
+}
+
+.uiv-play-toggle .uiv-pause-icon {
+  position: absolute;
+  display: none;
+  animation: uiv-keyframes-fill 0.3s;
+}
+
+.uiv-play-toggle input:checked ~ .uiv-play-icon {
+  display: none;
+}
+
+.uiv-play-toggle input:checked ~ .uiv-pause-icon {
+  display: block;
+}
+
+.uiv-play-toggle input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+}
+
+@keyframes uiv-keyframes-fill {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. Skeleton Card Loader (color-adapted)
+   From Uiverse.io by Nawsome - https://uiverse.io/Nawsome/light-husky-91
+   MIT License, Copyright (c) Nawsome
+   -------------------------------------------------------------------------- */
+
+.uiv-loader {
+  position: relative;
+  width: 100%;
+  min-height: 150px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  padding: 18px;
+  background-color: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.uiv-loader::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: uiv-loader-shimmer 1.2s linear infinite;
+}
+
+[data-theme="dark"] .uiv-loader::after {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(45, 212, 191, 0.14) 50%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.uiv-loader-wrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 110px;
+  position: relative;
+}
+
+.uiv-loader-wrapper > div {
+  background-color: var(--bg-muted);
+  border-radius: 4px;
+}
+
+.uiv-loader-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50% !important;
+}
+
+.uiv-loader-line-1 {
+  position: absolute;
+  top: 10px;
+  left: 62px;
+  height: 10px;
+  width: min(140px, 45%);
+}
+
+.uiv-loader-line-2 {
+  position: absolute;
+  top: 32px;
+  left: 62px;
+  height: 10px;
+  width: min(220px, 65%);
+}
+
+.uiv-loader-line-3 {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  height: 10px;
+  width: 100%;
+}
+
+.uiv-loader-line-4 {
+  position: absolute;
+  top: 88px;
+  left: 0;
+  height: 10px;
+  width: 88%;
+}
+
+@keyframes uiv-loader-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Animated Example Question Button (mineral-teal adapted)
+   From Uiverse.io by ryota1231 - https://uiverse.io/ryota1231/fast-mouse-17
+   MIT License, Copyright (c) gharsh11032000 (Harsh Gupta), ryota1231
+   -------------------------------------------------------------------------- */
+
+.uiv-example-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px 32px 9px 22px;
+  border: 2px solid transparent;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  background-color: var(--surface);
+  border-radius: 100px;
+  font-weight: 500;
+  color: var(--accent-text);
+  box-shadow: 0 0 0 1.5px var(--accent-border);
+  cursor: pointer;
+  overflow: hidden;
+  max-width: 100%;
+  transition: all 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.uiv-example-btn svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  fill: var(--accent-text);
+  z-index: 3;
+  transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.uiv-example-btn .uiv-ex-arr-1 {
+  right: 12px;
+}
+
+.uiv-example-btn .uiv-ex-arr-2 {
+  left: -25%;
+}
+
+.uiv-example-btn .uiv-ex-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  background-color: var(--accent-soft-hover);
+  border-radius: 50%;
+  opacity: 0;
+  transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+  pointer-events: none;
+}
+
+.uiv-example-btn .uiv-ex-text {
+  position: relative;
+  z-index: 2;
+  transform: translateX(-6px);
+  transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .uiv-example-btn:hover:not(:disabled) {
+    box-shadow: 0 0 0 8px transparent;
+    color: var(--text-primary);
+    border-radius: 12px;
+  }
+
+  .uiv-example-btn:hover:not(:disabled) .uiv-ex-arr-1 {
+    right: -25%;
+  }
+
+  .uiv-example-btn:hover:not(:disabled) .uiv-ex-arr-2 {
+    left: 12px;
+  }
+
+  .uiv-example-btn:hover:not(:disabled) .uiv-ex-text {
+    transform: translateX(8px);
+  }
+
+  .uiv-example-btn:hover:not(:disabled) svg {
+    fill: var(--accent-text);
+  }
+
+  .uiv-example-btn:hover:not(:disabled) .uiv-ex-circle {
+    width: 440px;
+    height: 440px;
+    opacity: 1;
+  }
+}
+
+.uiv-example-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.uiv-example-btn:active:not(:disabled) {
+  scale: 0.95;
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.uiv-example-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   10. Danger Shred Button (color-adapted & toolbar-sized)
+   From Uiverse.io by dexter-st - https://uiverse.io/dexter-st/sharp-mayfly-40
+   MIT License, Copyright (c) dexter-st
+   -------------------------------------------------------------------------- */
+
+.uiv-shred-wrapper {
+  position: relative;
+  display: inline-flex;
+  z-index: 10;
+}
+
+.uiv-btn-delete {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  user-select: none;
+  border: none;
+  border-radius: 9px;
+  padding: 0 12px 0 10px;
+  background-color: var(--danger);
+  background-image: radial-gradient(circle at 50% -50%, rgba(255, 255, 255, 0.55), 14%, transparent);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  color: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow:
+    0 1px 2px rgba(190, 18, 60, 0.2),
+    0 4px 10px rgba(190, 18, 60, 0.16);
+  transition: box-shadow 0.3s ease, transform 0.15s ease;
+}
+
+[data-theme="dark"] .uiv-btn-delete {
+  background-color: #e11d48;
+  color: #ffffff;
+}
+
+.uiv-btn-delete::after,
+.uiv-btn-delete::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 0;
+  width: 7px;
+  height: 14px;
+  border-radius: 35%;
+  background-color: inherit;
+  opacity: 1;
+  transition: left 0.3s ease, right 0.3s ease, opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.uiv-btn-delete::after {
+  left: auto;
+  right: 0;
+}
+
+.uiv-btn-delete-svg {
+  width: 15px;
+  height: 15px;
+  fill: rgba(255, 255, 255, 0.85);
+  stroke: transparent;
+  transition: transform 0.3s ease;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .uiv-btn-delete:hover {
+    box-shadow:
+      0 3px 6px rgba(190, 18, 60, 0.22),
+      0 10px 20px rgba(190, 18, 60, 0.18);
+    transform: scale(1.05);
+  }
+
+  .uiv-btn-delete:hover .uiv-btn-delete-svg {
+    transform: rotate(-8deg) scale(1.3);
+  }
+
+  .uiv-btn-delete:hover::after {
+    right: -3px;
+  }
+
+  .uiv-btn-delete:hover::before {
+    left: -3px;
+  }
+}
+
+.uiv-btn-delete:active::after {
+  right: 0;
+}
+
+.uiv-btn-delete:active::before {
+  left: 0;
+}
+
+.uiv-btn-delete:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.uiv-shred-document {
+  z-index: 1;
+  position: absolute;
+  top: -80%;
+  left: 50%;
+  width: 72%;
+  height: 44px;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  transform: translate(-50%, 0%) scale(0);
+  transition: transform 0.3s ease, opacity 0.6s ease;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.12));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.uiv-btn-delete:hover ~ .uiv-shred-document {
+  transform: translate(-50%, -20%) scale(1);
+  opacity: 1;
+}
+
+.uiv-btn-delete:focus ~ .uiv-shred-document {
+  animation: uiv-shred-feed 1.2s forwards;
+  transform: translate(-50%, -40%) scale(1);
+}
+
+.uiv-shredded {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 82%;
+  transform: translateX(-50%);
+  z-index: 1;
+  stroke: var(--surface-elevated);
+  fill: none;
+  stroke-width: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
+  pointer-events: none;
+}
+
+.uiv-btn-delete:focus ~ .uiv-shredded {
+  animation: uiv-shred-strips 1.2s cubic-bezier(1, 0.6, 0.6, 1) reverse;
+}
+
+@keyframes uiv-shred-feed {
+  0% {
+    clip-path: inset(0% 0% 0% 0%);
+  }
+  100% {
+    clip-path: inset(100% 0% 0% 0%);
+  }
+}
+
+@keyframes uiv-shred-strips {
+  0% {
+    stroke-width: 9;
+    opacity: 0;
+    clip-path: inset(0% 0% 0% 0%);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    stroke-width: 9;
+    clip-path: inset(0% 0% 100% 0%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Sidebar Navigation Tabs (mineral-teal light & dark adapted)
+   From Uiverse.io by bob_3989 - https://uiverse.io/bob_3989/wonderful-walrus-98
+   MIT License, Copyright (c) bob_3989 (Bob Bigsmuth)
+   -------------------------------------------------------------------------- */
+
+.uiv-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uiv-vtab {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 38px;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition:
+    transform 0.15s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
+  will-change: transform;
+}
+
+.uiv-vtab > * {
+  position: relative;
+  z-index: 2;
+}
+
+.uiv-vtab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 118, 110, 0.05),
+    transparent 55%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="dark"] .uiv-vtab::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04),
+    transparent 55%
+  );
+}
+
+.uiv-vtab::after {
+  content: "";
+  position: absolute;
+  inset: -70%;
+  background: conic-gradient(
+    from 180deg,
+    rgba(15, 118, 110, 0),
+    rgba(15, 118, 110, 0.18),
+    rgba(20, 184, 166, 0.22),
+    rgba(194, 120, 3, 0.14),
+    rgba(255, 255, 255, 0.12),
+    rgba(15, 118, 110, 0)
+  );
+  filter: blur(14px);
+  opacity: 0;
+  transform: translateX(-70%) rotate(20deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-theme="dark"] .uiv-vtab::after {
+  background: conic-gradient(
+    from 180deg,
+    rgba(45, 212, 191, 0),
+    rgba(45, 212, 191, 0.26),
+    rgba(20, 184, 166, 0.24),
+    rgba(94, 234, 212, 0.22),
+    rgba(255, 255, 255, 0.1),
+    rgba(45, 212, 191, 0)
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .uiv-vtab:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-border);
+    background: var(--surface-elevated);
+    transform: translateX(2px);
+  }
+
+  .uiv-vtab:hover::after {
+    opacity: 1;
+    animation: uiv-nav-sweep 3.2s ease-in-out infinite;
+  }
+
+  .uiv-vtab:hover .uiv-vtab-debris {
+    animation-play-state: paused;
+    opacity: 0;
+  }
+}
+
+.uiv-vtab:active {
+  transform: translateX(1px) scale(0.99);
+}
+
+.uiv-vtab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.uiv-vtab.is-active {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border-color: var(--accent-border);
+}
+
+.uiv-vtab-bar {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.uiv-vtab-debris {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: rgba(15, 118, 110, 0.24);
+  border-radius: 1px;
+  top: 50%;
+  left: -20px;
+  opacity: 0;
+  filter: blur(0.3px);
+  pointer-events: none;
+  z-index: 1;
+  animation: uiv-nav-drift 6s linear infinite;
+}
+
+[data-theme="dark"] .uiv-vtab-debris {
+  background: rgba(94, 234, 212, 0.28);
+}
+
+.uiv-vtab-debris:nth-of-type(1) {
+  top: 25%;
+  animation-duration: 5s;
+}
+
+.uiv-vtab-debris:nth-of-type(2) {
+  top: 60%;
+  animation-duration: 7s;
+}
+
+.uiv-vtab-debris:nth-of-type(3) {
+  top: 80%;
+  animation-duration: 6.5s;
+}
+
+@keyframes uiv-nav-sweep {
+  0% {
+    transform: translateX(-70%) rotate(20deg);
+  }
+  50% {
+    transform: translateX(0%) rotate(20deg);
+  }
+  100% {
+    transform: translateX(70%) rotate(20deg);
+  }
+}
+
+@keyframes uiv-nav-drift {
+  0% {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.26;
+  }
+  50% {
+    opacity: 0.2;
+  }
+  90% {
+    opacity: 0.26;
+  }
+  100% {
+    transform: translateX(220px);
+    opacity: 0;
   }
 }

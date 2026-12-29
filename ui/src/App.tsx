@@ -15,6 +15,7 @@ import HistoryView from "./components/HistoryView";
 import KpiView from "./components/KpiView";
 import QuestionForm from "./components/QuestionForm";
 import SchemaView from "./components/SchemaView";
+import SkeletonLoader from "./components/SkeletonLoader";
 import ValidationView from "./components/ValidationView";
 import "./components/UiverseElements.css";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -541,23 +542,10 @@ export default function App() {
                     className="pane-card kpi-card"
                     aria-busy="true"
                     aria-live="polite"
-                    aria-label="Compilation et exécution en cours"
                   >
-                    <div className="pane-card-header">
-                      <div
-                        className="skeleton skeleton-line"
-                        style={{ width: "36%", height: 18 }}
-                      />
-                      <div
-                        className="skeleton skeleton-line"
-                        style={{ width: 160, height: 28 }}
-                      />
-                    </div>
-                    <div className="kpi-body stack-sm">
-                      <div
-                        className="skeleton skeleton-block"
-                        style={{ flex: 1, minHeight: 220 }}
-                      />
+                    <div className="kpi-body stack">
+                      <SkeletonLoader ariaLabel="Compilation et exécution en cours" />
+                      <SkeletonLoader ariaLabel="Chargement des données" />
                     </div>
                   </div>
                 ) : null}

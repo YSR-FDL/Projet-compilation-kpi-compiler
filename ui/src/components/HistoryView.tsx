@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useUrlParam } from "../hooks/useUrlParam";
 import type { HistoryEntry, KpiResult } from "../types/ui";
 import SegmentedTabs from "./SegmentedTabs";
+import ShredButton from "./ShredButton";
 import "./DataViews.css";
 
 const HISTORY_PAGE_SIZE = 10;
@@ -179,13 +180,9 @@ export default function HistoryView({
         {entries.length > 0 && (
           <div className="dv-toolbar-spacer">
             {!confirmClearAll ? (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => setConfirmClearAll(true)}
-              >
+              <ShredButton onClick={() => setConfirmClearAll(true)}>
                 Vider
-              </button>
+              </ShredButton>
             ) : (
               <div
                 className="dv-confirm-inline"

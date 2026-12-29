@@ -1,6 +1,9 @@
 /*
  * Home question input adapted from Uiverse.io by Lakshay-art - https://uiverse.io/Lakshay-art/curvy-earwig-22
  * MIT License, Copyright (c) Lakshay-art (Lakshay Gupta)
+ *
+ * Example question buttons adapted from Uiverse.io by ryota1231 - https://uiverse.io/ryota1231/fast-mouse-17
+ * MIT License, Copyright (c) gharsh11032000 (Harsh Gupta), ryota1231
  */
 import { useId, useRef, useState, type FormEvent } from "react";
 import "./CoreViews.css";
@@ -213,11 +216,28 @@ export default function QuestionForm({
               <li key={example}>
                 <button
                   type="button"
-                  className="chip"
+                  className="uiv-example-btn"
                   onClick={() => onSubmit(example)}
                   disabled={loading}
                 >
-                  {example}
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="uiv-ex-arr-2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z" />
+                  </svg>
+                  <span className="uiv-ex-text">{example}</span>
+                  <span className="uiv-ex-circle" aria-hidden="true" />
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="uiv-ex-arr-1"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z" />
+                  </svg>
                 </button>
               </li>
             ))}

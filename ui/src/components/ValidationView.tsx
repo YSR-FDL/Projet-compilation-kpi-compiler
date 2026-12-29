@@ -18,6 +18,8 @@ import type {
   ValidationStatus,
 } from "../types/ui";
 import SegmentedTabs from "./SegmentedTabs";
+import ShredButton from "./ShredButton";
+import SkeletonLoader from "./SkeletonLoader";
 import "./DataViews.css";
 
 const LIST_PAGE_SIZE = 10;
@@ -630,20 +632,12 @@ export default function ValidationView({
         aria-busy="true"
         aria-label="Chargement des validations"
       >
-        <div className="toolbar-row">
-          <div className="skeleton skeleton-line" style={{ width: 280, height: 32 }} />
-          <div className="skeleton skeleton-line" style={{ width: 180, height: 32 }} />
-        </div>
         <div className="split-pane-wide">
           <div className="pane-card dv-skeleton-pane">
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line" />
+            <SkeletonLoader ariaLabel="Chargement de la file de validation" />
           </div>
           <div className="pane-card dv-skeleton-pane">
-            <div className="skeleton skeleton-line" style={{ width: "45%" }} />
-            <div className="skeleton skeleton-block" style={{ height: 180 }} />
+            <SkeletonLoader ariaLabel="Chargement de l'éditeur" />
           </div>
         </div>
       </section>
@@ -749,13 +743,9 @@ export default function ValidationView({
         {overrideCount > 0 && (
           <div className="dv-toolbar-spacer">
             {!confirmResetAll ? (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => setConfirmResetAll(true)}
-              >
+              <ShredButton onClick={() => setConfirmResetAll(true)}>
                 Réinitialiser ({overrideCount})
-              </button>
+              </ShredButton>
             ) : (
               <div
                 className="dv-confirm-inline"

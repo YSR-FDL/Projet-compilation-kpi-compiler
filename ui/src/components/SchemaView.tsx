@@ -12,6 +12,7 @@ import type {
   ValidationStatus,
 } from "../types/ui";
 import { DIALECT_LABELS } from "../utils/labels";
+import SkeletonLoader from "./SkeletonLoader";
 import "./DataViews.css";
 
 export type SchemaViewProps = {
@@ -336,19 +337,13 @@ export default function SchemaView({
         aria-busy="true"
         aria-label="Chargement du schéma"
       >
-        <div className="toolbar-row">
-          <div className="skeleton skeleton-line" style={{ width: 220, height: 30 }} />
-          <div className="skeleton skeleton-line" style={{ width: 200, height: 30 }} />
-        </div>
         <div className="split-pane">
           <div className="pane-card dv-skeleton-pane">
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line" />
+            <SkeletonLoader ariaLabel="Chargement des tables" />
           </div>
           <div className="pane-card dv-skeleton-pane">
-            <div className="skeleton skeleton-line" style={{ width: "40%" }} />
-            <div className="skeleton skeleton-block" style={{ height: 220 }} />
+            <SkeletonLoader ariaLabel="Chargement des colonnes" />
+            <SkeletonLoader ariaLabel="Chargement des détails" />
           </div>
         </div>
       </section>
@@ -430,8 +425,8 @@ export default function SchemaView({
         </div>
 
         <div
-          className="chip-list"
-          role="group"
+          className="dv-role-group"
+          role="radiogroup"
           aria-label="Filtrer par rôle"
         >
           {ROLE_OPTIONS.map((opt) => {
@@ -440,8 +435,9 @@ export default function SchemaView({
               <button
                 key={opt.value}
                 type="button"
-                className={`chip dv-chip-compact${active ? " is-active" : ""}`}
-                aria-pressed={active}
+                role="radio"
+                className={`dv-role-btn${active ? " is-active" : ""}`}
+                aria-checked={active}
                 onClick={() => setRoleFilter(opt.value)}
               >
                 {opt.label}
@@ -483,7 +479,7 @@ export default function SchemaView({
         <div className="split-pane">
           {/* Left Pane: Tables List + Compact FK Section */}
           <aside className="pane-card" aria-label="Tables du schéma">
-            <div className="pane-scroll">
+            <div className="pane-scroll dv-schema-list">
               {filteredTables.map((et) => {
                 const active = et.table.name === effectiveSelectedName;
                 const conf =
