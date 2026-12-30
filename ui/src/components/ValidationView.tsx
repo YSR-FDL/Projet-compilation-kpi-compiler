@@ -18,8 +18,8 @@ import type {
   ValidationStatus,
 } from "../types/ui";
 import AlertCard from "./AlertCard";
+import HoldDangerButton from "./HoldDangerButton";
 import SegmentedTabs from "./SegmentedTabs";
-import ShredButton from "./ShredButton";
 import SkeletonLoader from "./SkeletonLoader";
 import SplitResizer from "./SplitResizer";
 import "./DataViews.css";
@@ -348,13 +348,13 @@ function ValidationEditorPane({
           <div className="pane-card-footer">
             <div className="dv-val-footer-left">
               {item.hasOverride && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => onResetOverride(item.key)}
+                <HoldDangerButton
+                  compact
+                  onConfirm={() => onResetOverride(item.key)}
+                  title="Maintenir enfoncé pour annuler cette validation"
                 >
                   Réinitialiser
-                </button>
+                </HoldDangerButton>
               )}
             </div>
 
@@ -393,7 +393,6 @@ export default function ValidationView({
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [leftWidth, setLeftWidth] = useState<number>(400);
   const [editorMinimized, setEditorMinimized] = useState(false);
   const [editorMaximized, setEditorMaximized] = useState(false);
@@ -656,11 +655,6 @@ export default function ValidationView({
     }
   };
 
-  const handleConfirmResetAll = () => {
-    onResetAll();
-    setConfirmResetAll(false);
-  };
-
   /* --- Loading state --- */
   if (loading && !semantic) {
     return (
@@ -783,35 +777,13 @@ export default function ValidationView({
 
         {overrideCount > 0 && (
           <div className="dv-toolbar-spacer">
-            {!confirmResetAll ? (
-              <ShredButton onClick={() => setConfirmResetAll(true)}>
-                Réinitialiser ({overrideCount})
-              </ShredButton>
-            ) : (
-              <div
-                className="dv-confirm-inline"
-                role="alertdialog"
-                aria-label="Confirmer la réinitialisation"
-              >
-                <span className="dv-confirm-label">
-                  Effacer ({overrideCount}) ?
-                </span>
-                <button
-                  type="button"
-                  className="btn dv-btn-xs btn-danger-solid"
-                  onClick={handleConfirmResetAll}
-                >
-                  Confirmer
-                </button>
-                <button
-                  type="button"
-                  className="btn dv-btn-xs btn-ghost"
-                  onClick={() => setConfirmResetAll(false)}
-                >
-                  Annuler
-                </button>
-              </div>
-            )}
+            <HoldDangerButton
+              onConfirm={onResetAll}
+              title="Maintenir enfoncé pour tout réinitialiser"
+              ariaLabel={`Maintenir pour réinitialiser (${overrideCount})`}
+            >
+              Réinitialiser ({overrideCount})
+            </HoldDangerButton>
           </div>
         )}
       </div>

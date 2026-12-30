@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useUrlParam } from "../hooks/useUrlParam";
 import type { HistoryEntry, KpiResult } from "../types/ui";
+import HoldDangerButton from "./HoldDangerButton";
 import SegmentedTabs from "./SegmentedTabs";
-import ShredButton from "./ShredButton";
 import "./DataViews.css";
 
 const HISTORY_PAGE_SIZE = 10;
@@ -85,7 +85,6 @@ export default function HistoryView({
     "all",
     { validate: isHistoryStatusFilter },
   );
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [visibleSliceState, setVisibleSliceState] = useState<{
     filterKey: string;
@@ -135,9 +134,8 @@ export default function HistoryView({
   );
   const remainingCount = filteredEntries.length - displayedEntries.length;
 
-  const handleConfirmClearAll = () => {
+  const handleClearAll = () => {
     onClearAll();
-    setConfirmClearAll(false);
     setSearchQuery("");
     setStatusFilter("all");
   };
@@ -180,35 +178,13 @@ export default function HistoryView({
 
         {entries.length > 0 && (
           <div className="dv-toolbar-spacer">
-            {!confirmClearAll ? (
-              <ShredButton onClick={() => setConfirmClearAll(true)}>
-                Vider
-              </ShredButton>
-            ) : (
-              <div
-                className="dv-confirm-inline"
-                role="alertdialog"
-                aria-label="Confirmer la suppression de l'historique"
-              >
-                <span className="dv-confirm-label">
-                  Vider ({entries.length}) ?
-                </span>
-                <button
-                  type="button"
-                  className="btn dv-btn-xs btn-danger-solid"
-                  onClick={handleConfirmClearAll}
-                >
-                  Confirmer
-                </button>
-                <button
-                  type="button"
-                  className="btn dv-btn-xs btn-ghost"
-                  onClick={() => setConfirmClearAll(false)}
-                >
-                  Annuler
-                </button>
-              </div>
-            )}
+            <HoldDangerButton
+              onConfirm={handleClearAll}
+              title="Maintenir enfoncé pour vider l'historique"
+              ariaLabel={`Maintenir pour vider l'historique (${entries.length})`}
+            >
+              Vider ({entries.length})
+            </HoldDangerButton>
           </div>
         )}
       </div>
@@ -343,14 +319,14 @@ export default function HistoryView({
                       >
                         Relancer
                       </button>
-                      <button
-                        type="button"
-                        className="text-btn dv-hist-del-btn"
-                        onClick={() => onDeleteEntry(entry.id)}
-                        aria-label={`Supprimer « ${entry.question} »`}
+                      <HoldDangerButton
+                        compact
+                        onConfirm={() => onDeleteEntry(entry.id)}
+                        ariaLabel={`Maintenir pour supprimer « ${entry.question} »`}
+                        title="Maintenir enfoncé pour supprimer"
                       >
                         Supprimer
-                      </button>
+                      </HoldDangerButton>
                       <span className="dv-hist-chevron" aria-hidden="true">
                         ›
                       </span>
