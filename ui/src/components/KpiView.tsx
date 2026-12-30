@@ -23,6 +23,9 @@ export type KpiViewProps = {
   compilationOpen: boolean;
   compilationHasError?: boolean;
   onToggleCompilation: () => void;
+  onClose?: () => void;
+  maximized?: boolean;
+  onToggleMaximized?: () => void;
 };
 
 type CellValue = string | number | boolean | null;
@@ -210,12 +213,16 @@ export default function KpiView({
   compilationOpen,
   compilationHasError = false,
   onToggleCompilation,
+  onClose,
+  maximized = false,
+  onToggleMaximized,
 }: KpiViewProps) {
   const kpiSignature = `${kpi.title}::${kpi.sql}::${kpi.chart}::${kpi.rows.length}`;
   const [modeState, setModeState] = useState<ModeState>({
     kpiKey: "",
     mode: "chart",
   });
+  const [minimized, setMinimized] = useState(false);
   const [sortState, setSortState] = useState<SortState | null>(null);
   const [visibleRowsState, setVisibleRowsState] = useState<{
     kpiKey: string;
@@ -712,7 +719,7 @@ export default function KpiView({
 
   return (
     <section
-      className="pane-card kpi-card"
+      className={`pane-card kpi-card${minimized ? " is-minimized" : ""}`}
       aria-label={`Résultat KPI : ${kpi.title}`}
     >
       <header className="pane-card-header kpi-header">
@@ -724,7 +731,7 @@ export default function KpiView({
         </div>
 
         <div className="toolbar-row kpi-toolbar">
-          {canRenderChart && (
+          {!minimized && canRenderChart && (
             <SegmentedTabs<DisplayMode>
               ariaLabel="Mode d'affichage"
               value={displayMode}
@@ -737,7 +744,7 @@ export default function KpiView({
             />
           )}
 
-          {kpi.sql && (
+          {!minimized && kpi.sql && (
             <button
               type="button"
               className={
@@ -752,14 +759,16 @@ export default function KpiView({
             </button>
           )}
 
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={handleExportCsv}
-            disabled={!hasData}
-          >
-            Exporter CSV
-          </button>
+          {!minimized && (
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleExportCsv}
+              disabled={!hasData}
+            >
+              Exporter CSV
+            </button>
+          )}
 
           <button
             type="button"
@@ -780,43 +789,84 @@ export default function KpiView({
             )}
             <span>Compilation</span>
           </button>
+
+          <div className="card-window-controls">
+            {onToggleMaximized && compilationOpen && !minimized && (
+              <button
+                type="button"
+                className="text-btn"
+                onClick={onToggleMaximized}
+                aria-pressed={maximized}
+                title={
+                  maximized
+                    ? "Revenir à la taille normale"
+                    : "Agrandir le résultat"
+                }
+              >
+                {maximized ? "Normal" : "Agrandir"}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => setMinimized((prev) => !prev)}
+              aria-expanded={!minimized}
+              title={minimized ? "Déplier le résultat" : "Réduire le résultat"}
+            >
+              {minimized ? "Déplier" : "Réduire"}
+            </button>
+
+            {onClose && (
+              <button
+                type="button"
+                className="text-btn"
+                onClick={onClose}
+                title="Fermer le résultat"
+              >
+                Fermer
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      <div className="kpi-body">
-        {!hasData ? (
-          <div className="kpi-empty" role="status">
-            La requête n&apos;a retourné aucune ligne. Reformulez la question ou
-            vérifiez le SQL dans Compilation.
-          </div>
-        ) : kpi.chart === "number" ? (
-          isSingleNumberHero ? (
-            <div className="kpi-hero-stage">
-              <div className="kpi-hero kpi-hero-centered">
-                <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
-                <span className="kpi-hero-label">{heroColumnLabel}</span>
-              </div>
+      {!minimized && (
+        <div className="kpi-body">
+          {!hasData ? (
+            <div className="kpi-empty" role="status">
+              La requête n&apos;a retourné aucune ligne. Reformulez la question ou
+              vérifiez le SQL dans Compilation.
             </div>
-          ) : (
-            <div className="kpi-number-with-table">
-              <div className="kpi-hero kpi-hero-compact">
-                <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
-                <span className="kpi-hero-label">{heroColumnLabel}</span>
+          ) : kpi.chart === "number" ? (
+            isSingleNumberHero ? (
+              <div className="kpi-hero-stage">
+                <div className="kpi-hero kpi-hero-centered">
+                  <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
+                  <span className="kpi-hero-label">{heroColumnLabel}</span>
+                </div>
               </div>
+            ) : (
+              <div className="kpi-number-with-table">
+                <div className="kpi-hero kpi-hero-compact">
+                  <p className="kpi-hero-value tabular-nums">{heroFormatted}</p>
+                  <span className="kpi-hero-label">{heroColumnLabel}</span>
+                </div>
+                {renderTable()}
+              </div>
+            )
+          ) : canRenderChart && displayMode === "chart" ? (
+            renderChart()
+          ) : canRenderChart && displayMode === "mixed" ? (
+            <div className="kpi-mixed-grid">
+              {renderChart()}
               {renderTable()}
             </div>
-          )
-        ) : canRenderChart && displayMode === "chart" ? (
-          renderChart()
-        ) : canRenderChart && displayMode === "mixed" ? (
-          <div className="kpi-mixed-grid">
-            {renderChart()}
-            {renderTable()}
-          </div>
-        ) : (
-          renderTable()
-        )}
-      </div>
+          ) : (
+            renderTable()
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -17,9 +17,11 @@ import type {
   ValidationOverride,
   ValidationStatus,
 } from "../types/ui";
+import AlertCard from "./AlertCard";
 import SegmentedTabs from "./SegmentedTabs";
 import ShredButton from "./ShredButton";
 import SkeletonLoader from "./SkeletonLoader";
+import SplitResizer from "./SplitResizer";
 import "./DataViews.css";
 
 const LIST_PAGE_SIZE = 10;
@@ -159,6 +161,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 interface ValidationEditorPaneProps {
   item: ReviewItem;
   threshold: number;
+  minimized: boolean;
+  maximized: boolean;
+  onToggleMinimized: () => void;
+  onToggleMaximized: () => void;
   onSaveAndNext: (item: ReviewItem, override: ValidationOverride) => void;
   onResetOverride: (key: string) => void;
 }
@@ -166,6 +172,10 @@ interface ValidationEditorPaneProps {
 function ValidationEditorPane({
   item,
   threshold,
+  minimized,
+  maximized,
+  onToggleMinimized,
+  onToggleMaximized,
   onSaveAndNext,
   onResetOverride,
 }: ValidationEditorPaneProps) {
@@ -245,97 +255,121 @@ function ValidationEditorPane({
               {statusInfo.label}
             </span>
           )}
-        </div>
-      </div>
-
-      <div className="pane-scroll pane-pad dv-val-editor-body">
-        <div className="field">
-          <label
-            className="field-label"
-            htmlFor={`val-meaning-${item.key}`}
-          >
-            Sens métier
-          </label>
-          <input
-            id={`val-meaning-${item.key}`}
-            type="text"
-            className="input"
-            value={draftMeaning}
-            onChange={(e) => setDraftMeaning(e.target.value)}
-            required
-          />
-        </div>
-
-        {item.scope === "column" && (
-          <div className="field">
-            <span className="field-label" id={`val-role-label-${item.key}`}>
-              Rôle
-            </span>
-            <div
-              className="dv-role-group"
-              role="radiogroup"
-              aria-labelledby={`val-role-label-${item.key}`}
-            >
-              {ROLE_OPTIONS.map((opt) => {
-                const active = draftRole === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={`dv-role-btn${active ? " is-active" : ""}`}
-                    onClick={() => setDraftRole(opt.value)}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="field">
-          <label
-            className="field-label"
-            htmlFor={`val-synonyms-${item.key}`}
-          >
-            Synonymes
-          </label>
-          <input
-            id={`val-synonyms-${item.key}`}
-            type="text"
-            className="input"
-            value={draftSynonyms}
-            onChange={(e) => setDraftSynonyms(e.target.value)}
-            placeholder="salaire, rémunération"
-          />
-        </div>
-      </div>
-
-      <div className="pane-card-footer">
-        <div className="dv-val-footer-left">
-          {item.hasOverride && (
+          <div className="card-window-controls">
+            {!minimized && (
+              <button
+                type="button"
+                className="text-btn"
+                onClick={onToggleMaximized}
+                aria-pressed={maximized}
+              >
+                {maximized ? "Normal" : "Agrandir"}
+              </button>
+            )}
             <button
               type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => onResetOverride(item.key)}
+              className="text-btn"
+              onClick={onToggleMinimized}
+              aria-expanded={!minimized}
             >
-              Réinitialiser
+              {minimized ? "Déplier" : "Réduire"}
             </button>
-          )}
-        </div>
-
-        <div className="dv-val-footer-right">
-          <button
-            type="submit"
-            className="btn btn-sm btn-primary"
-            disabled={!trimmedMeaning}
-          >
-            {isModified ? "Enregistrer & suivant" : "Valider & suivant"}
-          </button>
+          </div>
         </div>
       </div>
+
+      {!minimized && (
+        <>
+          <div className="pane-scroll pane-pad dv-val-editor-body">
+            <div className="field">
+              <label
+                className="field-label"
+                htmlFor={`val-meaning-${item.key}`}
+              >
+                Sens métier
+              </label>
+              <input
+                id={`val-meaning-${item.key}`}
+                type="text"
+                className="input"
+                value={draftMeaning}
+                onChange={(e) => setDraftMeaning(e.target.value)}
+                required
+              />
+            </div>
+
+            {item.scope === "column" && (
+              <div className="field">
+                <span className="field-label" id={`val-role-label-${item.key}`}>
+                  Rôle
+                </span>
+                <div
+                  className="dv-role-group"
+                  role="radiogroup"
+                  aria-labelledby={`val-role-label-${item.key}`}
+                >
+                  {ROLE_OPTIONS.map((opt) => {
+                    const active = draftRole === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`dv-role-btn${active ? " is-active" : ""}`}
+                        onClick={() => setDraftRole(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="field">
+              <label
+                className="field-label"
+                htmlFor={`val-synonyms-${item.key}`}
+              >
+                Synonymes
+              </label>
+              <input
+                id={`val-synonyms-${item.key}`}
+                type="text"
+                className="input"
+                value={draftSynonyms}
+                onChange={(e) => setDraftSynonyms(e.target.value)}
+                placeholder="salaire, rémunération"
+              />
+            </div>
+          </div>
+
+          <div className="pane-card-footer">
+            <div className="dv-val-footer-left">
+              {item.hasOverride && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => onResetOverride(item.key)}
+                >
+                  Réinitialiser
+                </button>
+              )}
+            </div>
+
+            <div className="dv-val-footer-right">
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={!trimmedMeaning}
+              >
+                {isModified ? "Enregistrer & suivant" : "Valider & suivant"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </form>
   );
 }
@@ -360,6 +394,9 @@ export default function ValidationView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [leftWidth, setLeftWidth] = useState<number>(400);
+  const [editorMinimized, setEditorMinimized] = useState(false);
+  const [editorMaximized, setEditorMaximized] = useState(false);
   const [visibleSliceState, setVisibleSliceState] = useState<{
     filterKey: string;
     count: number;
@@ -648,17 +685,21 @@ export default function ValidationView({
   if (error && !semantic) {
     return (
       <section className="view-stage">
-        <div className="pane-card dv-empty-pane" role="alert">
-          <span className="dv-empty-title">Erreur de chargement</span>
-          <span className="dv-empty-sub">{error}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={onRetry}
-          >
-            Réessayer
-          </button>
-        </div>
+        <AlertCard
+          variant="error"
+          title="Erreur de chargement"
+          action={
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={onRetry}
+            >
+              Réessayer
+            </button>
+          }
+        >
+          {error}
+        </AlertCard>
       </section>
     );
   }
@@ -834,102 +875,177 @@ export default function ValidationView({
           )}
         </div>
       ) : (
-        <div className="split-pane-wide">
-          {/* Left Pane: Dense Selectable List */}
-          <div className="pane-card">
-            <div
-              className="pane-scroll dv-val-list"
-              role="listbox"
-              aria-label="Éléments sémantiques"
-            >
-              {displayedItems.map((item) => {
-                const active = item.key === effectiveSelectedKey;
-                const statusInfo = STATUS_META[item.status];
-                const clampedConf = Math.max(0, Math.min(1, item.confidence));
-                const pct = Math.round(clampedConf * 100);
+        <div
+          className="split-pane-resizable"
+          style={
+            editorMaximized
+              ? { gridTemplateColumns: "minmax(0, 1fr)" }
+              : { gridTemplateColumns: `${leftWidth}px 18px minmax(0, 1fr)` }
+          }
+        >
+          {/* Left Pane: Rich Quick-Validation List */}
+          {!editorMaximized && (
+            <div className="pane-card">
+              <div
+                className="pane-scroll dv-val-list"
+                role="listbox"
+                aria-label="Éléments sémantiques"
+              >
+                {displayedItems.map((item) => {
+                  const active = item.key === effectiveSelectedKey;
+                  const statusInfo = STATUS_META[item.status];
+                  const clampedConf = Math.max(0, Math.min(1, item.confidence));
+                  const pct = Math.round(clampedConf * 100);
+                  const roleLabel = item.role ? ROLE_LABELS[item.role] : null;
 
-                return (
-                  <div
-                    key={item.key}
-                    ref={(el) => {
-                      if (el) rowRefs.current.set(item.key, el);
-                      else rowRefs.current.delete(item.key);
-                    }}
-                    role="option"
-                    aria-selected={active}
-                    tabIndex={active ? 0 : -1}
-                    className={`dv-val-row${active ? " is-active" : ""}`}
-                    onClick={() => setSelectedKey(item.key)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedKey(item.key);
-                      }
-                    }}
-                  >
-                    <span
-                      className={`status-dot ${
-                        item.status === "auto"
-                          ? "is-placeholder"
-                          : statusInfo.dotClass
-                      }`}
-                      title={
-                        item.status === "auto" ? undefined : statusInfo.label
-                      }
-                      aria-hidden="true"
-                    />
-                    <div className="dv-val-row-main">
-                      <span className="dv-val-row-id">{item.identifier}</span>
-                      <span className="dv-val-row-preview">
-                        {item.meaning || "—"}
-                      </span>
+                  return (
+                    <div
+                      key={item.key}
+                      ref={(el) => {
+                        if (el) rowRefs.current.set(item.key, el);
+                        else rowRefs.current.delete(item.key);
+                      }}
+                      role="option"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
+                      className={`dv-val-row${active ? " is-active" : ""}`}
+                      onClick={() => setSelectedKey(item.key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedKey(item.key);
+                        }
+                      }}
+                    >
+                      <div className="dv-val-row-top">
+                        <div className="dv-val-row-head">
+                          <span
+                            className={`status-dot ${
+                              item.status === "auto"
+                                ? "is-placeholder"
+                                : statusInfo.dotClass
+                            }`}
+                            title={
+                              item.status === "auto"
+                                ? undefined
+                                : statusInfo.label
+                            }
+                            aria-hidden="true"
+                          />
+                          <span className="dv-val-row-id">
+                            {item.identifier}
+                          </span>
+                          {roleLabel ? (
+                            <span className="dv-val-row-tag is-role">
+                              {roleLabel}
+                            </span>
+                          ) : item.scope === "table" ? (
+                            <span className="dv-val-row-tag">
+                              Table
+                              {item.columnCount !== undefined
+                                ? ` · ${item.columnCount} col.`
+                                : ""}
+                            </span>
+                          ) : null}
+                          {item.scope === "column" && item.sqlType && (
+                            <span className="dv-val-row-tag mono">
+                              {item.sqlType}
+                            </span>
+                          )}
+                          {item.scope === "column" && item.isPrimaryKey && (
+                            <span className="badge badge-warning badge-mono">
+                              PK
+                            </span>
+                          )}
+                          {item.scope === "column" &&
+                            item.foreignKeys &&
+                            item.foreignKeys.map((fk, idx) => (
+                              <span
+                                key={`${fk.references_table}-${idx}`}
+                                className="dv-val-row-tag mono"
+                              >
+                                FK → {fk.references_table}
+                              </span>
+                            ))}
+                        </div>
+
+                        <div className="dv-val-row-actions">
+                          <span
+                            className={`dv-conf-pill ${confidenceTone(clampedConf, threshold)}`}
+                          >
+                            {pct}%
+                          </span>
+                          {item.status === "pending" && (
+                            <button
+                              type="button"
+                              className="dv-val-quick-btn"
+                              onClick={(e) => handleQuickValidate(e, item)}
+                            >
+                              Valider
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="dv-val-row-bottom">
+                        <span className="dv-val-row-preview">
+                          {item.meaning || "—"}
+                        </span>
+                        {item.synonyms.length > 0 && (
+                          <span className="dv-val-row-synonyms">
+                            Synonymes : {item.synonyms.join(", ")}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="dv-val-row-actions">
-                      <span
-                        className={`dv-conf-pill ${confidenceTone(clampedConf, threshold)}`}
-                      >
-                        {pct}%
-                      </span>
-                      {item.status === "pending" && (
-                        <button
-                          type="button"
-                          className="dv-val-quick-btn"
-                          onClick={(e) => handleQuickValidate(e, item)}
-                        >
-                          Valider
-                        </button>
-                      )}
-                    </div>
+                  );
+                })}
+                {remainingItemCount > 0 && (
+                  <div className="list-show-more">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() =>
+                        setVisibleSliceState({
+                          filterKey,
+                          count: effectiveLimit + LIST_PAGE_SIZE,
+                        })
+                      }
+                    >
+                      Afficher plus ({remainingItemCount}{" "}
+                      {remainingItemCount > 1 ? "restants" : "restant"})
+                    </button>
                   </div>
-                );
-              })}
-              {remainingItemCount > 0 && (
-                <div className="list-show-more">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() =>
-                      setVisibleSliceState({
-                        filterKey,
-                        count: effectiveLimit + LIST_PAGE_SIZE,
-                      })
-                    }
-                  >
-                    Afficher plus ({remainingItemCount}{" "}
-                    {remainingItemCount > 1 ? "restants" : "restant"})
-                  </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          )}
+
+          {!editorMaximized && (
+            <SplitResizer
+              value={leftWidth}
+              min={280}
+              max={640}
+              defaultValue={400}
+              direction="left"
+              ariaLabel="Redimensionner la liste de validation"
+              onChange={setLeftWidth}
+            />
+          )}
 
           {/* Right Pane: Focused Inline Editor */}
-          <div className="pane-card">
+          <div
+            className={`pane-card${editorMinimized ? " is-minimized" : ""}`}
+          >
             {selectedItem && (
               <ValidationEditorPane
                 key={`${selectedItem.key}::${selectedItem.updatedAt ?? "base"}`}
                 item={selectedItem}
                 threshold={threshold}
+                minimized={editorMinimized}
+                maximized={editorMaximized}
+                onToggleMinimized={() => setEditorMinimized((prev) => !prev)}
+                onToggleMaximized={() => setEditorMaximized((prev) => !prev)}
                 onSaveAndNext={handleSaveAndNext}
                 onResetOverride={onResetOverride}
               />

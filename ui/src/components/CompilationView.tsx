@@ -291,6 +291,7 @@ export default function CompilationView({
     key: string;
     line: number | null;
   }>({ key: "", line: null });
+  const [minimized, setMinimized] = useState(false);
 
   const activeTab: DrawerTab =
     tabState.key === resultSignature ? tabState.tab : "code";
@@ -433,7 +434,9 @@ export default function CompilationView({
 
   return (
     <aside
-      className="compilation-drawer pane-card comp-drawer"
+      className={`compilation-drawer pane-card comp-drawer${
+        minimized ? " is-minimized" : ""
+      }`}
       aria-label="Compilation"
     >
       <header className="compilation-drawer-header comp-header">
@@ -444,12 +447,27 @@ export default function CompilationView({
           )}
         </div>
 
-        <button type="button" className="text-btn" onClick={onClose}>
-          Fermer
-        </button>
+        <div className="card-window-controls">
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => setMinimized((prev) => !prev)}
+            aria-expanded={!minimized}
+            title={
+              minimized
+                ? "Déplier la compilation"
+                : "Réduire la compilation"
+            }
+          >
+            {minimized ? "Déplier" : "Réduire"}
+          </button>
+          <button type="button" className="text-btn" onClick={onClose}>
+            Fermer
+          </button>
+        </div>
       </header>
 
-      {!result || !compilation ? (
+      {minimized ? null : !result || !compilation ? (
         <div className="comp-empty" role="status">
           Posez une question pour afficher les étapes de compilation.
         </div>
@@ -482,23 +500,37 @@ export default function CompilationView({
                   const phaseLabel = PHASE_LABELS[msg.phase] ?? msg.phase;
                   const isActiveLine =
                     msg.line != null && focusedLine === msg.line;
+                  const alertClass = isWarning
+                    ? "uiv-alert uiv-alert--warning"
+                    : "uiv-alert uiv-alert--error";
 
                   const inner = (
-                    <div className="comp-diag-body">
-                      <div className="comp-diag-meta">
-                        <span
-                          className={
-                            isWarning
-                              ? "badge badge-warning"
-                              : "badge badge-danger"
-                          }
-                        >
-                          {phaseLabel}
-                        </span>
-                        {loc && <span className="comp-diag-loc">{loc}</span>}
+                    <>
+                      <svg
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="uiv-alert-icon"
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M13 16h-1v-4h1m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <div className="uiv-alert-body">
+                        <div className="comp-diag-meta">
+                          <strong className="uiv-alert-title">
+                            {phaseLabel}
+                          </strong>
+                          {loc && <span className="comp-diag-loc">{loc}</span>}
+                        </div>
+                        <span className="uiv-alert-text">{msg.message}</span>
                       </div>
-                      <span className="comp-diag-msg">{msg.message}</span>
-                    </div>
+                    </>
                   );
 
                   return (
@@ -507,8 +539,7 @@ export default function CompilationView({
                         <button
                           type="button"
                           className={[
-                            "diagnostic-item comp-diag-item comp-diag-clickable",
-                            isWarning ? "is-warning" : "is-error",
+                            alertClass,
                             isActiveLine ? "is-focused" : "",
                           ]
                             .filter(Boolean)
@@ -518,12 +549,7 @@ export default function CompilationView({
                           {inner}
                         </button>
                       ) : (
-                        <div
-                          className={[
-                            "diagnostic-item comp-diag-item",
-                            isWarning ? "is-warning" : "is-error",
-                          ].join(" ")}
-                        >
+                        <div role="alert" className={alertClass}>
                           {inner}
                         </div>
                       )}

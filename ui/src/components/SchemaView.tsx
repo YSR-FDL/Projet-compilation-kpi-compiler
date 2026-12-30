@@ -12,7 +12,9 @@ import type {
   ValidationStatus,
 } from "../types/ui";
 import { DIALECT_LABELS } from "../utils/labels";
+import AlertCard from "./AlertCard";
 import SkeletonLoader from "./SkeletonLoader";
+import SplitResizer from "./SplitResizer";
 import "./DataViews.css";
 
 export type SchemaViewProps = {
@@ -136,6 +138,9 @@ export default function SchemaView({
   const [roleFilter, setRoleFilter] = useUrlParam<RoleFilter>("role", "all", {
     validate: isRoleFilter,
   });
+  const [leftWidth, setLeftWidth] = useState<number>(236);
+  const [detailMinimized, setDetailMinimized] = useState(false);
+  const [detailMaximized, setDetailMaximized] = useState(false);
 
   const threshold = semantic?.threshold ?? 0.7;
 
@@ -354,17 +359,21 @@ export default function SchemaView({
   if (error && !semantic) {
     return (
       <section className="view-stage">
-        <div className="pane-card dv-empty-pane" role="alert">
-          <span className="dv-empty-title">Erreur de chargement du schéma</span>
-          <span className="dv-empty-sub">{error}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={onRetry}
-          >
-            Réessayer
-          </button>
-        </div>
+        <AlertCard
+          variant="error"
+          title="Erreur de chargement du schéma"
+          action={
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={onRetry}
+            >
+              Réessayer
+            </button>
+          }
+        >
+          {error}
+        </AlertCard>
       </section>
     );
   }
@@ -476,85 +485,108 @@ export default function SchemaView({
           </button>
         </div>
       ) : (
-        <div className="split-pane">
+        <div
+          className="split-pane-resizable"
+          style={
+            detailMaximized
+              ? { gridTemplateColumns: "minmax(0, 1fr)" }
+              : { gridTemplateColumns: `${leftWidth}px 18px minmax(0, 1fr)` }
+          }
+        >
           {/* Left Pane: Tables List + Compact FK Section */}
-          <aside className="pane-card" aria-label="Tables du schéma">
-            <div className="pane-scroll dv-schema-list">
-              {filteredTables.map((et) => {
-                const active = et.table.name === effectiveSelectedName;
-                const conf =
-                  et.confidence !== null
-                    ? Math.max(0, Math.min(1, et.confidence))
-                    : null;
-                const pct = conf !== null ? Math.round(conf * 100) : null;
+          {!detailMaximized && (
+            <aside className="pane-card" aria-label="Tables du schéma">
+              <div className="pane-scroll dv-schema-list">
+                {filteredTables.map((et) => {
+                  const active = et.table.name === effectiveSelectedName;
+                  const conf =
+                    et.confidence !== null
+                      ? Math.max(0, Math.min(1, et.confidence))
+                      : null;
+                  const pct = conf !== null ? Math.round(conf * 100) : null;
 
-                return (
-                  <button
-                    key={et.table.name}
-                    type="button"
-                    className={`dv-schema-table-row${active ? " is-active" : ""}`}
-                    onClick={() => setSelectedTableName(et.table.name)}
-                    aria-current={active ? "true" : undefined}
-                  >
-                    <span className="dv-schema-table-name truncate">
-                      {et.pendingCount > 0 && (
-                        <span
-                          className="status-dot is-warning"
-                          title={`${et.pendingCount} à valider`}
-                        />
-                      )}
-                      <span className="truncate">{et.table.name}</span>
-                    </span>
-                    <span className="dv-schema-table-meta">
-                      <span>{et.columns.length} col.</span>
-                      {pct !== null && conf !== null && (
-                        <span
-                          className={`dv-conf-pill ${confidenceTone(conf, threshold)}`}
-                        >
-                          {pct}%
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {relations.length > 0 && (
-              <div className="dv-fk-section" aria-label="Relations FK">
-                <span className="dv-fk-section-title">
-                  Relations ({relations.length})
-                </span>
-                <div className="dv-fk-rel-list">
-                  {relations.map((rel) => {
-                    const isConnected =
-                      rel.fromTable === effectiveSelectedName ||
-                      rel.toTable === effectiveSelectedName;
-                    const target =
-                      effectiveSelectedName === rel.toTable
-                        ? rel.fromTable
-                        : rel.toTable;
-                    const label = `${rel.fromTable}.${rel.fromColumns.join(",")} → ${rel.toTable}.${rel.toColumns.join(",")}`;
-                    return (
-                      <button
-                        key={rel.id}
-                        type="button"
-                        className={`dv-fk-rel-btn${isConnected ? " is-connected" : ""}`}
-                        onClick={() => handleSelectTable(target)}
-                        title={label}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+                  return (
+                    <button
+                      key={et.table.name}
+                      type="button"
+                      className={`dv-schema-table-row${active ? " is-active" : ""}`}
+                      onClick={() => setSelectedTableName(et.table.name)}
+                      aria-current={active ? "true" : undefined}
+                    >
+                      <span className="dv-schema-table-name truncate">
+                        {et.pendingCount > 0 && (
+                          <span
+                            className="status-dot is-warning"
+                            title={`${et.pendingCount} à valider`}
+                          />
+                        )}
+                        <span className="truncate">{et.table.name}</span>
+                      </span>
+                      <span className="dv-schema-table-meta">
+                        <span>{et.columns.length} col.</span>
+                        {pct !== null && conf !== null && (
+                          <span
+                            className={`dv-conf-pill ${confidenceTone(conf, threshold)}`}
+                          >
+                            {pct}%
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </aside>
+
+              {relations.length > 0 && (
+                <div className="dv-fk-section" aria-label="Relations FK">
+                  <span className="dv-fk-section-title">
+                    Relations ({relations.length})
+                  </span>
+                  <div className="dv-fk-rel-list">
+                    {relations.map((rel) => {
+                      const isConnected =
+                        rel.fromTable === effectiveSelectedName ||
+                        rel.toTable === effectiveSelectedName;
+                      const target =
+                        effectiveSelectedName === rel.toTable
+                          ? rel.fromTable
+                          : rel.toTable;
+                      const label = `${rel.fromTable}.${rel.fromColumns.join(",")} → ${rel.toTable}.${rel.toColumns.join(",")}`;
+                      return (
+                        <button
+                          key={rel.id}
+                          type="button"
+                          className={`dv-fk-rel-btn${isConnected ? " is-connected" : ""}`}
+                          onClick={() => handleSelectTable(target)}
+                          title={label}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </aside>
+          )}
+
+          {!detailMaximized && (
+            <SplitResizer
+              value={leftWidth}
+              min={190}
+              max={480}
+              defaultValue={236}
+              direction="left"
+              ariaLabel="Redimensionner la liste des tables"
+              onChange={setLeftWidth}
+            />
+          )}
 
           {/* Right Pane: Selected Table Header + Sticky Columns Table */}
           {selectedTable && (
-            <div className="pane-card">
+            <div
+              className={`pane-card${detailMinimized ? " is-minimized" : ""}`}
+            >
               <div className="dv-schema-detail-header">
                 <div className="dv-schema-detail-top">
                   <div className="dv-schema-detail-title">
@@ -569,183 +601,218 @@ export default function SchemaView({
                     )}
                   </div>
 
-                  {onGoToValidation && (
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${
-                        selectedTable.pendingCount > 0
-                          ? "btn-primary"
-                          : "btn-soft"
-                      }`}
-                      onClick={() => onGoToValidation(selectedTable.table.name)}
-                    >
-                      {selectedTable.pendingCount > 0
-                        ? `Valider (${selectedTable.pendingCount})`
-                        : "Valider"}
-                    </button>
-                  )}
+                  <div className="cluster">
+                    {onGoToValidation && (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          selectedTable.pendingCount > 0
+                            ? "btn-primary"
+                            : "btn-soft"
+                        }`}
+                        onClick={() =>
+                          onGoToValidation(selectedTable.table.name)
+                        }
+                      >
+                        {selectedTable.pendingCount > 0
+                          ? `Valider (${selectedTable.pendingCount})`
+                          : "Valider"}
+                      </button>
+                    )}
+
+                    <div className="card-window-controls">
+                      {!detailMinimized && (
+                        <button
+                          type="button"
+                          className="text-btn"
+                          onClick={() => setDetailMaximized((prev) => !prev)}
+                          aria-pressed={detailMaximized}
+                        >
+                          {detailMaximized ? "Normal" : "Agrandir"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => setDetailMinimized((prev) => !prev)}
+                        aria-expanded={!detailMinimized}
+                      >
+                        {detailMinimized ? "Déplier" : "Réduire"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
-                {selectedTable.meaning && (
+                {!detailMinimized && selectedTable.meaning && (
                   <p className="dv-schema-meaning">{selectedTable.meaning}</p>
                 )}
 
-                {(selectedTable.table.primary_key.length > 0 ||
-                  selectedTable.table.foreign_keys.length > 0 ||
-                  selectedTable.table.unique_constraints.length > 0 ||
-                  selectedTable.table.check_constraints.length > 0) && (
-                  <div className="dv-schema-tags" aria-label="Contraintes">
-                    {selectedTable.table.primary_key.length > 0 && (
-                      <span className="badge badge-warning badge-mono">
-                        PK {selectedTable.table.primary_key.join(", ")}
-                      </span>
-                    )}
-                    {selectedTable.table.foreign_keys.map((fk, idx) => (
-                      <button
-                        key={`${fk.columns.join(",")}-${fk.references_table}-${idx}`}
-                        type="button"
-                        className="dv-fk-inline-btn"
-                        onClick={() => handleSelectTable(fk.references_table)}
-                      >
-                        FK {fk.columns.join(",")} → {fk.references_table}.
-                        {fk.references_columns.join(",")}
-                      </button>
-                    ))}
-                    {selectedTable.table.unique_constraints.map((uc, idx) => (
-                      <span
-                        key={uc.name ?? `${uc.columns.join(",")}-${idx}`}
-                        className="badge badge-info badge-mono"
-                      >
-                        Unique {uc.columns.join(", ")}
-                      </span>
-                    ))}
-                    {selectedTable.table.check_constraints.map((cc, idx) => (
-                      <span
-                        key={cc.name ?? `${cc.expression}-${idx}`}
-                        className="badge badge-neutral badge-mono"
-                        title={cc.expression}
-                      >
-                        Check {cc.expression}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {!detailMinimized &&
+                  (selectedTable.table.primary_key.length > 0 ||
+                    selectedTable.table.foreign_keys.length > 0 ||
+                    selectedTable.table.unique_constraints.length > 0 ||
+                    selectedTable.table.check_constraints.length > 0) && (
+                    <div className="dv-schema-tags" aria-label="Contraintes">
+                      {selectedTable.table.primary_key.length > 0 && (
+                        <span className="badge badge-warning badge-mono">
+                          PK {selectedTable.table.primary_key.join(", ")}
+                        </span>
+                      )}
+                      {selectedTable.table.foreign_keys.map((fk, idx) => (
+                        <button
+                          key={`${fk.columns.join(",")}-${fk.references_table}-${idx}`}
+                          type="button"
+                          className="dv-fk-inline-btn"
+                          onClick={() => handleSelectTable(fk.references_table)}
+                        >
+                          FK {fk.columns.join(",")} → {fk.references_table}.
+                          {fk.references_columns.join(",")}
+                        </button>
+                      ))}
+                      {selectedTable.table.unique_constraints.map((uc, idx) => (
+                        <span
+                          key={uc.name ?? `${uc.columns.join(",")}-${idx}`}
+                          className="badge badge-info badge-mono"
+                        >
+                          Unique {uc.columns.join(", ")}
+                        </span>
+                      ))}
+                      {selectedTable.table.check_constraints.map((cc, idx) => (
+                        <span
+                          key={cc.name ?? `${cc.expression}-${idx}`}
+                          className="badge badge-neutral badge-mono"
+                          title={cc.expression}
+                        >
+                          Check {cc.expression}
+                        </span>
+                      ))}
+                    </div>
+                  )}
               </div>
 
-              <div className="table-scroll">
-                <table className="data-table dv-schema-table">
-                  <thead>
-                    <tr>
-                      <th>Colonne</th>
-                      <th>Type</th>
-                      <th>Sens métier</th>
-                      <th>Rôle</th>
-                      <th className="is-numeric">Confiance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleColumns.map((col) => {
-                      const roleLabel = col.role ? ROLE_LABELS[col.role] : null;
-                      const statusDot = STATUS_DOT[col.status];
-                      const conf =
-                        col.confidence !== null
-                          ? Math.max(0, Math.min(1, col.confidence))
+              {!detailMinimized && (
+                <div className="table-scroll">
+                  <table className="data-table dv-schema-table">
+                    <thead>
+                      <tr>
+                        <th>Colonne</th>
+                        <th>Type</th>
+                        <th>Sens métier</th>
+                        <th>Rôle</th>
+                        <th className="is-numeric">Confiance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleColumns.map((col) => {
+                        const roleLabel = col.role
+                          ? ROLE_LABELS[col.role]
                           : null;
-                      const pct = conf !== null ? Math.round(conf * 100) : null;
+                        const statusDot = STATUS_DOT[col.status];
+                        const conf =
+                          col.confidence !== null
+                            ? Math.max(0, Math.min(1, col.confidence))
+                            : null;
+                        const pct =
+                          conf !== null ? Math.round(conf * 100) : null;
 
-                      return (
-                        <tr key={col.column.name}>
-                          <td>
-                            <div className="dv-col-cell">
-                              <span className="dv-col-name">
-                                {col.column.name}
-                              </span>
-                              {col.isPrimaryKey && (
-                                <span className="badge badge-warning badge-mono">
-                                  PK
+                        return (
+                          <tr key={col.column.name}>
+                            <td>
+                              <div className="dv-col-cell">
+                                <span className="dv-col-name">
+                                  {col.column.name}
                                 </span>
-                              )}
-                              {col.foreignKeys.map((fk, idx) => (
-                                <button
-                                  key={`${fk.references_table}-${idx}`}
-                                  type="button"
-                                  className="dv-fk-inline-btn"
-                                  onClick={() =>
-                                    handleSelectTable(fk.references_table)
-                                  }
-                                  title={`Référence ${fk.references_table}.${fk.references_columns.join(", ")}`}
-                                >
-                                  FK → {fk.references_table}
-                                </button>
-                              ))}
-                              {!col.column.nullable && (
-                                <span className="dv-not-null mono">
-                                  NOT NULL
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <span className="dv-col-type">
-                              {col.column.original_type}
-                            </span>
-                            <span className="dv-col-type-norm">
-                              {col.column.normalized_type}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="dv-col-meaning">
-                              <span className="dv-col-meaning-text">
-                                {col.meaning || (
-                                  <span className="text-faint">—</span>
+                                {col.isPrimaryKey && (
+                                  <span className="badge badge-warning badge-mono">
+                                    PK
+                                  </span>
                                 )}
+                                {col.foreignKeys.map((fk, idx) => (
+                                  <button
+                                    key={`${fk.references_table}-${idx}`}
+                                    type="button"
+                                    className="dv-fk-inline-btn"
+                                    onClick={() =>
+                                      handleSelectTable(fk.references_table)
+                                    }
+                                    title={`Référence ${fk.references_table}.${fk.references_columns.join(", ")}`}
+                                  >
+                                    FK → {fk.references_table}
+                                  </button>
+                                ))}
+                                {!col.column.nullable && (
+                                  <span className="dv-not-null mono">
+                                    NOT NULL
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              <span className="dv-col-type">
+                                {col.column.original_type}
                               </span>
-                              {col.synonyms.length > 0 && (
-                                <span className="dv-synonym-text">
-                                  {col.synonyms.join(", ")}
+                              <span className="dv-col-type-norm">
+                                {col.column.normalized_type}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="dv-col-meaning">
+                                <span className="dv-col-meaning-text">
+                                  {col.meaning || (
+                                    <span className="text-faint">—</span>
+                                  )}
                                 </span>
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            {roleLabel ? (
-                              <span className="text-secondary">{roleLabel}</span>
-                            ) : (
-                              <span className="text-faint">—</span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="dv-conf-cell">
-                              <span
-                                className={`status-dot ${
-                                  col.status === "auto"
-                                    ? "is-placeholder"
-                                    : statusDot.dotClass
-                                }`}
-                                title={
-                                  col.status === "auto"
-                                    ? undefined
-                                    : statusDot.label
-                                }
-                                aria-hidden="true"
-                              />
-                              {pct !== null && conf !== null ? (
-                                <span
-                                  className={`dv-conf-pill ${confidenceTone(conf, threshold)}`}
-                                >
-                                  {pct}%
+                                {col.synonyms.length > 0 && (
+                                  <span className="dv-synonym-text">
+                                    {col.synonyms.join(", ")}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              {roleLabel ? (
+                                <span className="text-secondary">
+                                  {roleLabel}
                                 </span>
                               ) : (
-                                <span className="dv-conf-pill is-none">—</span>
+                                <span className="text-faint">—</span>
                               )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </td>
+                            <td>
+                              <div className="dv-conf-cell">
+                                <span
+                                  className={`status-dot ${
+                                    col.status === "auto"
+                                      ? "is-placeholder"
+                                      : statusDot.dotClass
+                                  }`}
+                                  title={
+                                    col.status === "auto"
+                                      ? undefined
+                                      : statusDot.label
+                                  }
+                                  aria-hidden="true"
+                                />
+                                {pct !== null && conf !== null ? (
+                                  <span
+                                    className={`dv-conf-pill ${confidenceTone(conf, threshold)}`}
+                                  >
+                                    {pct}%
+                                  </span>
+                                ) : (
+                                  <span className="dv-conf-pill is-none">
+                                    —
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </div>

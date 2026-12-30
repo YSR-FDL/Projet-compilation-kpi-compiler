@@ -9,6 +9,7 @@ import {
   type ValidationState,
 } from "./api/client";
 import type { ApiConnectionStatus } from "./components/AppShell";
+import AlertCard from "./components/AlertCard";
 import AppShell from "./components/AppShell";
 import CompilationView from "./components/CompilationView";
 import HistoryView from "./components/HistoryView";
@@ -16,6 +17,7 @@ import KpiView from "./components/KpiView";
 import QuestionForm from "./components/QuestionForm";
 import SchemaView from "./components/SchemaView";
 import SkeletonLoader from "./components/SkeletonLoader";
+import SplitResizer from "./components/SplitResizer";
 import ValidationView from "./components/ValidationView";
 import "./components/UiverseElements.css";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -191,6 +193,8 @@ export default function App() {
   const [activeResult, setActiveResult] = useState<AskResult | null>(null);
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [compilationOpen, setCompilationOpen] = useState<boolean>(false);
+  const [drawerWidth, setDrawerWidth] = useState<number>(420);
+  const [kpiMaximized, setKpiMaximized] = useState<boolean>(false);
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [healthChecking, setHealthChecking] = useState<boolean>(true);
@@ -412,6 +416,14 @@ export default function App() {
     void runValidation(resetAllValidations);
   }, [runValidation]);
 
+  const handleCloseResult = useCallback(() => {
+    setActiveResult(null);
+    setActiveEntryId(null);
+    setAskError(null);
+    setCompilationOpen(false);
+    setKpiMaximized(false);
+  }, []);
+
   const handleGoToValidation = useCallback(
     (tableName?: string) => {
       setValidationTableFilter(tableName ?? null);
@@ -459,7 +471,9 @@ export default function App() {
   );
 
   const isHomeEmpty = !activeResult && !askLoading && !askError;
-  const showCompilationDrawer = Boolean(compilationOpen && activeResult);
+  const showCompilationDrawer = Boolean(
+    compilationOpen && activeResult && !kpiMaximized,
+  );
 
   return (
     <AppShell
@@ -479,20 +493,22 @@ export default function App() {
       databaseDialect={databaseDialect}
     >
       {activeView === "ask" && healthFailed && !askError ? (
-        <div className="alert-banner" role="alert">
-          <div className="stack-sm min-w-0" style={{ flex: 1 }}>
-            <strong>Connexion impossible</strong>
-            <p>{API_UNREACHABLE_MESSAGE}</p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={() => void fetchBackendData()}
-            disabled={healthChecking}
-          >
-            {healthChecking ? "Connexion…" : "Réessayer"}
-          </button>
-        </div>
+        <AlertCard
+          variant="error"
+          title="Connexion impossible"
+          action={
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={() => void fetchBackendData()}
+              disabled={healthChecking}
+            >
+              {healthChecking ? "Connexion…" : "Réessayer"}
+            </button>
+          }
+        >
+          {API_UNREACHABLE_MESSAGE}
+        </AlertCard>
       ) : null}
 
       {activeView === "ask" ? (
@@ -515,26 +531,46 @@ export default function App() {
             />
 
             <div
-              className={`home-workspace${showCompilationDrawer ? " has-drawer" : ""}`}
+              className={`home-workspace${
+                showCompilationDrawer ? " split-pane-resizable" : ""
+              }`}
+              style={
+                showCompilationDrawer
+                  ? {
+                      gridTemplateColumns: `minmax(0, 1fr) 18px ${drawerWidth}px`,
+                    }
+                  : undefined
+              }
             >
               <div className="home-stage">
                 {askError ? (
-                  <div className="alert-banner" role="alert">
-                    <div className="stack-sm min-w-0" style={{ flex: 1 }}>
-                      <strong>Impossible d&apos;exécuter la question</strong>
-                      <p>{askError}</p>
-                    </div>
-                    {question.trim().length >= 3 ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-secondary"
-                        onClick={() => void handleAsk(question)}
-                        disabled={askLoading}
-                      >
-                        Réessayer
-                      </button>
-                    ) : null}
-                  </div>
+                  <AlertCard
+                    variant="error"
+                    title="Impossible d'exécuter la question"
+                    action={
+                      <>
+                        {question.trim().length >= 3 ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => void handleAsk(question)}
+                            disabled={askLoading}
+                          >
+                            Réessayer
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="text-btn"
+                          onClick={handleCloseResult}
+                        >
+                          Fermer
+                        </button>
+                      </>
+                    }
+                  >
+                    {askError}
+                  </AlertCard>
                 ) : null}
 
                 {askLoading ? (
@@ -554,50 +590,78 @@ export default function App() {
                   activeResult.kpi ? (
                     <KpiView
                       kpi={activeResult.kpi}
-                      compilationOpen={showCompilationDrawer}
+                      compilationOpen={compilationOpen}
                       compilationHasError={compilationHasError}
-                      onToggleCompilation={() =>
-                        setCompilationOpen((prev) => !prev)
+                      onToggleCompilation={() => {
+                        setKpiMaximized(false);
+                        setCompilationOpen((prev) => !prev);
+                      }}
+                      onClose={handleCloseResult}
+                      maximized={kpiMaximized}
+                      onToggleMaximized={() =>
+                        setKpiMaximized((prev) => !prev)
                       }
                     />
                   ) : (
-                    <div className="alert-banner" role="alert">
-                      <div className="stack-sm min-w-0" style={{ flex: 1 }}>
-                        <strong>
-                          Échec de compilation (
-                          {compilationErrors.length > 0
-                            ? `${compilationErrors.length} erreur${
-                                compilationErrors.length > 1 ? "s" : ""
-                              }`
-                            : "aucun KPI généré"}
-                          )
-                        </strong>
-                        <p>
-                          {compilationErrors[0]
-                            ? `${
-                                PHASE_LABELS[compilationErrors[0].phase] ??
-                                compilationErrors[0].phase
-                              }${
-                                compilationErrors[0].line != null
-                                  ? `, ligne ${compilationErrors[0].line}`
-                                  : ""
-                              } : ${compilationErrors[0].message}`
-                            : "Le script DSL généré n'a pas pu être compilé en requête SQL exécutable."}
-                        </p>
-                      </div>
-                      {!showCompilationDrawer ? (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-secondary"
-                          onClick={() => setCompilationOpen(true)}
-                        >
-                          Afficher la compilation
-                        </button>
-                      ) : null}
-                    </div>
+                    <AlertCard
+                      variant="error"
+                      title={`Échec de compilation (${
+                        compilationErrors.length > 0
+                          ? `${compilationErrors.length} erreur${
+                              compilationErrors.length > 1 ? "s" : ""
+                            }`
+                          : "aucun KPI généré"
+                      })`}
+                      action={
+                        <>
+                          {!showCompilationDrawer ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => {
+                                setKpiMaximized(false);
+                                setCompilationOpen(true);
+                              }}
+                            >
+                              Afficher la compilation
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="text-btn"
+                            onClick={handleCloseResult}
+                          >
+                            Fermer
+                          </button>
+                        </>
+                      }
+                    >
+                      {compilationErrors[0]
+                        ? `${
+                            PHASE_LABELS[compilationErrors[0].phase] ??
+                            compilationErrors[0].phase
+                          }${
+                            compilationErrors[0].line != null
+                              ? `, ligne ${compilationErrors[0].line}`
+                              : ""
+                          } : ${compilationErrors[0].message}`
+                        : "Le script DSL généré n'a pas pu être compilé en requête SQL exécutable."}
+                    </AlertCard>
                   )
                 ) : null}
               </div>
+
+              {showCompilationDrawer ? (
+                <SplitResizer
+                  value={drawerWidth}
+                  min={280}
+                  max={640}
+                  defaultValue={420}
+                  direction="right"
+                  ariaLabel="Redimensionner le panneau Compilation"
+                  onChange={setDrawerWidth}
+                />
+              ) : null}
 
               <CompilationView
                 result={activeResult}
@@ -623,12 +687,9 @@ export default function App() {
       ) : null}
 
       {activeView === "validation" && validationError ? (
-        <div className="alert-banner" role="alert">
-          <div className="stack-sm min-w-0" style={{ flex: 1 }}>
-            <strong>Décision non enregistrée</strong>
-            <p>{validationError}</p>
-          </div>
-        </div>
+        <AlertCard variant="error" title="Décision non enregistrée">
+          {validationError}
+        </AlertCard>
       ) : null}
 
       {activeView === "validation" ? (

@@ -86,6 +86,7 @@ export default function HistoryView({
     { validate: isHistoryStatusFilter },
   );
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [visibleSliceState, setVisibleSliceState] = useState<{
     filterKey: string;
     count: number;
@@ -213,149 +214,169 @@ export default function HistoryView({
       </div>
 
       {/* Main Scrollable Pane */}
-      <div className="pane-card" style={{ flex: 1 }}>
-        {entries.length === 0 ? (
-          <div className="dv-empty-pane">
-            <span className="dv-empty-title">Aucun historique</span>
-            <span className="dv-empty-sub">
-              Posez une question depuis l&apos;Accueil pour la retrouver ici.
-            </span>
-          </div>
-        ) : filteredEntries.length === 0 ? (
-          <div className="dv-empty-pane">
-            <span className="dv-empty-title">
-              Aucune requête ne correspond aux filtres.
-            </span>
+      <div
+        className={`pane-card${minimized ? " is-minimized" : ""}`}
+        style={minimized ? undefined : { flex: 1 }}
+      >
+        <div className="pane-card-header">
+          <span className="section-title">Historique</span>
+          <div className="card-window-controls">
             <button
               type="button"
-              className="btn btn-sm btn-secondary"
-              onClick={() => {
-                setSearchQuery("");
-                setStatusFilter("all");
-              }}
+              className="text-btn"
+              onClick={() => setMinimized((prev) => !prev)}
+              aria-expanded={!minimized}
             >
-              Réinitialiser les filtres
+              {minimized ? "Déplier" : "Réduire"}
             </button>
           </div>
-        ) : (
-          <div className="pane-scroll dv-hist-list" role="list">
-            {displayedEntries.map((entry) => {
-              const isActive = entry.id === activeEntryId;
-              const kpi = entry.result.kpi ?? null;
-              const isSuccess = entry.status === "success";
-              const messages = entry.result.compilation.messages ?? [];
-              const firstError =
-                messages.find((m) => m.severity === "error") ?? messages[0];
+        </div>
 
-              const sqlPreview = toSingleLine(
-                entry.result.compilation.sql ?? kpi?.sql,
-              );
-              const dslPreview = toSingleLine(
-                entry.result.script || entry.result.compilation.script,
-              );
-              const previewTag = sqlPreview ? "SQL" : "DSL";
-              const previewText = sqlPreview || dslPreview;
+        {!minimized &&
+          (entries.length === 0 ? (
+            <div className="dv-empty-pane">
+              <span className="dv-empty-title">Aucun historique</span>
+              <span className="dv-empty-sub">
+                Posez une question depuis l&apos;Accueil pour la retrouver ici.
+              </span>
+            </div>
+          ) : filteredEntries.length === 0 ? (
+            <div className="dv-empty-pane">
+              <span className="dv-empty-title">
+                Aucune requête ne correspond aux filtres.
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                Réinitialiser les filtres
+              </button>
+            </div>
+          ) : (
+            <div className="pane-scroll dv-hist-list" role="list">
+              {displayedEntries.map((entry) => {
+                const isActive = entry.id === activeEntryId;
+                const kpi = entry.result.kpi ?? null;
+                const isSuccess = entry.status === "success";
+                const messages = entry.result.compilation.messages ?? [];
+                const firstError =
+                  messages.find((m) => m.severity === "error") ?? messages[0];
 
-              return (
-                <article
-                  key={entry.id}
-                  role="listitem"
-                  className={`dv-hist-row${isActive ? " is-active" : ""}`}
-                >
-                  <div className="dv-hist-main">
-                    <div className="dv-hist-top">
-                      {!isSuccess && (
-                        <span className="badge badge-danger">Erreur</span>
-                      )}
+                const sqlPreview = toSingleLine(
+                  entry.result.compilation.sql ?? kpi?.sql,
+                );
+                const dslPreview = toSingleLine(
+                  entry.result.script || entry.result.compilation.script,
+                );
+                const previewTag = sqlPreview ? "SQL" : "DSL";
+                const previewText = sqlPreview || dslPreview;
+
+                return (
+                  <article
+                    key={entry.id}
+                    role="listitem"
+                    className={`dv-hist-row${isActive ? " is-active" : ""}`}
+                  >
+                    <div className="dv-hist-main">
+                      <div className="dv-hist-top">
+                        {!isSuccess && (
+                          <span className="badge badge-danger">Erreur</span>
+                        )}
+                        <button
+                          type="button"
+                          className="dv-hist-row-trigger"
+                          onClick={() => onOpenEntry(entry, false)}
+                          title={entry.question}
+                        >
+                          {entry.question}
+                        </button>
+                        {kpi ? (
+                          <span className="dv-hist-metric">
+                            {formatKpiPreview(kpi)}
+                          </span>
+                        ) : firstError ? (
+                          <span
+                            className="dv-hist-err"
+                            title={firstError.message}
+                          >
+                            {firstError.message}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="dv-hist-sub">
+                        <time
+                          className="dv-hist-time"
+                          dateTime={entry.timestamp}
+                        >
+                          {formatShortTime(entry.timestamp)}
+                        </time>
+                        {previewText && (
+                          <>
+                            <span className="dv-hist-code-tag">
+                              {previewTag}
+                            </span>
+                            <span className="dv-hist-code" title={previewText}>
+                              {previewText}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="dv-hist-actions">
                       <button
                         type="button"
-                        className="dv-hist-row-trigger"
-                        onClick={() => onOpenEntry(entry, false)}
-                        title={entry.question}
+                        className="text-btn"
+                        onClick={() => onOpenEntry(entry, true)}
                       >
-                        {entry.question}
+                        Compilation
                       </button>
-                      {kpi ? (
-                        <span className="dv-hist-metric">
-                          {formatKpiPreview(kpi)}
-                        </span>
-                      ) : firstError ? (
-                        <span
-                          className="dv-hist-err"
-                          title={firstError.message}
-                        >
-                          {firstError.message}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="dv-hist-sub">
-                      <time
-                        className="dv-hist-time"
-                        dateTime={entry.timestamp}
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => onRerunQuestion(entry.question)}
                       >
-                        {formatShortTime(entry.timestamp)}
-                      </time>
-                      {previewText && (
-                        <>
-                          <span className="dv-hist-code-tag">{previewTag}</span>
-                          <span className="dv-hist-code" title={previewText}>
-                            {previewText}
-                          </span>
-                        </>
-                      )}
+                        Relancer
+                      </button>
+                      <button
+                        type="button"
+                        className="text-btn dv-hist-del-btn"
+                        onClick={() => onDeleteEntry(entry.id)}
+                        aria-label={`Supprimer « ${entry.question} »`}
+                      >
+                        Supprimer
+                      </button>
+                      <span className="dv-hist-chevron" aria-hidden="true">
+                        ›
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="dv-hist-actions">
-                    <button
-                      type="button"
-                      className="text-btn"
-                      onClick={() => onOpenEntry(entry, true)}
-                    >
-                      Compilation
-                    </button>
-                    <button
-                      type="button"
-                      className="text-btn"
-                      onClick={() => onRerunQuestion(entry.question)}
-                    >
-                      Relancer
-                    </button>
-                    <button
-                      type="button"
-                      className="text-btn dv-hist-del-btn"
-                      onClick={() => onDeleteEntry(entry.id)}
-                      aria-label={`Supprimer « ${entry.question} »`}
-                    >
-                      Supprimer
-                    </button>
-                    <span className="dv-hist-chevron" aria-hidden="true">
-                      ›
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-            {remainingCount > 0 && (
-              <div className="list-show-more">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() =>
-                    setVisibleSliceState({
-                      filterKey,
-                      count: visibleLimit + HISTORY_PAGE_SIZE,
-                    })
-                  }
-                >
-                  Afficher plus ({remainingCount}{" "}
-                  {remainingCount > 1 ? "restantes" : "restante"})
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+                  </article>
+                );
+              })}
+              {remainingCount > 0 && (
+                <div className="list-show-more">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() =>
+                      setVisibleSliceState({
+                        filterKey,
+                        count: visibleLimit + HISTORY_PAGE_SIZE,
+                      })
+                    }
+                  >
+                    Afficher plus ({remainingCount}{" "}
+                    {remainingCount > 1 ? "restantes" : "restante"})
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
       </div>
     </section>
   );
