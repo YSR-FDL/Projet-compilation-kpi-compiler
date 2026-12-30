@@ -75,10 +75,6 @@
   color: var(--text-muted);
 }
 
-.qf-submit {
-  min-width: 104px;
-}
-
 .qf-feedback {
   font-size: var(--text-xs);
   color: var(--warning-text);
@@ -450,46 +446,8 @@
   gap: 6px;
 }
 
-.comp-diag-item {
-  width: 100%;
-  border: none;
-  text-align: left;
-  font: inherit;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-}
-
-.comp-diag-clickable {
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) ease,
-    box-shadow var(--duration-fast) ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .comp-diag-clickable:hover {
-    box-shadow:
-      inset 0 0 0 1px var(--border-strong),
-      var(--shadow-xs);
-  }
-}
-
-.comp-diag-clickable:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.comp-diag-item.is-focused {
+.comp-diag-list .uiv-alert.is-focused {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.comp-diag-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
 }
 
 .comp-diag-meta {
@@ -505,28 +463,11 @@
   opacity: 0.85;
 }
 
-.comp-diag-msg {
-  color: var(--text-primary);
-  word-break: break-word;
-}
-
 /* Drawer Tabs */
 .comp-tabs-bar {
   flex-shrink: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.comp-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-}
-
-.comp-tabs .segmented-item {
-  height: 28px;
-  padding: 0 8px;
-  font-size: var(--text-xs);
 }
 
 /* Scrollable drawer body */

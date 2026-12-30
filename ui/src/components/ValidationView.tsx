@@ -724,18 +724,6 @@ export default function ValidationView({
     <section className="view-stage" aria-label="Validation sémantique">
       {/* Compact Single Toolbar */}
       <div className="toolbar-row">
-        <SegmentedTabs<StatusFilter>
-          ariaLabel="Filtrer par statut"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { value: "pending", label: "À valider", count: tabCounts.pending },
-            { value: "all", label: "Tous", count: tabCounts.all },
-            { value: "reviewed", label: "Validés", count: tabCounts.reviewed },
-            { value: "auto", label: "Auto", count: tabCounts.auto },
-          ]}
-        />
-
         <div className={`dv-search${searchQuery ? " has-value" : ""}`}>
           <input
             type="search"
@@ -756,6 +744,18 @@ export default function ValidationView({
             </button>
           )}
         </div>
+
+        <SegmentedTabs<StatusFilter>
+          ariaLabel="Filtrer par statut"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "pending", label: "À valider", count: tabCounts.pending },
+            { value: "all", label: "Tous", count: tabCounts.all },
+            { value: "reviewed", label: "Validés", count: tabCounts.reviewed },
+            { value: "auto", label: "Auto", count: tabCounts.auto },
+          ]}
+        />
 
         {initialTableFilter && (
           <span className="dv-active-filter-pill">
