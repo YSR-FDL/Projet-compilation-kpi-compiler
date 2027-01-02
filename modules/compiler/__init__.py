@@ -40,7 +40,7 @@ def compile_script(script: str, sem: SemanticModel) -> CompileResult:
 
     # -- Phase 2 : syntaxique -------------------------------------------------
     try:
-        ast = Parser(tokens).parser_script()
+        ast = Parser(tokens).parser_programme()
     except ParserError as exc:
         return CompileResult(script=script, tokens=tokens_affichage, messages=[
             CompileMessage(phase=CompilePhase.SYNTAX, severity=Severity.ERROR,
