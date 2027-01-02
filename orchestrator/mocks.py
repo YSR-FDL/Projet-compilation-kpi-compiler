@@ -85,19 +85,19 @@ def mock_nl_to_script(question: str, sem: SemanticModel) -> str:
     """Renvoie un script fixe selon quelques mots-clés de la question."""
     q = question.lower()
     if "erreur" in q:
-        return "COMPUTE SUM(EMP.ENAME) AS total"         # pour tester les erreurs
+        return "AFFICHER TOTAL(EMP[ENAME]) APPELÉ somme"         # pour tester les erreurs
     if "nombre" in q or "combien" in q:
-        return "COMPUTE COUNT(EMP.EMPNO) AS nb_employes"
-    return "COMPUTE SUM(EMP.SAL) AS masse_salariale GROUP BY DEPT.DNAME"
+        return "AFFICHER NOMBRE(EMP[EMPNO]) APPELÉ nb_employes"
+    return "AFFICHER TOTAL(EMP[SAL]) APPELÉ masse_salariale REGROUPE_PAR DEPT[DNAME]"
 
 
 # Étape 5 : compiler
 
 _KNOWN_SCRIPTS = {
-    "COMPUTE SUM(EMP.SAL) AS masse_salariale GROUP BY DEPT.DNAME":
+    "AFFICHER TOTAL(EMP[SAL]) APPELÉ masse_salariale REGROUPE_PAR DEPT[DNAME]":
         "SELECT d.dname, SUM(e.sal) AS masse_salariale "
         "FROM emp e JOIN dept d ON e.deptno = d.deptno GROUP BY d.dname",
-    "COMPUTE COUNT(EMP.EMPNO) AS nb_employes":
+    "AFFICHER NOMBRE(EMP[EMPNO]) APPELÉ nb_employes":
         "SELECT COUNT(e.empno) AS nb_employes FROM emp e",
 }
 

@@ -1,4 +1,6 @@
 """Nettoie la réponse JSON du LLM."""
+import re
+
 from contracts.semantic import ColumnRole
 
 
@@ -29,7 +31,10 @@ def parse_columns(raw: dict) -> dict[str, dict]:
     for item in raw.get("columns") or []:
         if not isinstance(item, dict) or not _text(item.get("column")):
             continue
-        name = _text(item["column"])
+        # Le LLM écrit parfois "dept.dname" ou "dname : VARCHAR(14)".
+        name = re.split(r"[\s:(]", _text(item["column"]))[0].split(".")[-1]
+        if not name:
+            continue
         columns[name.upper()] = {
             "meaning": _text(item.get("meaning")),
             "synonyms": _synonyms(item.get("synonyms"), name),

@@ -10,15 +10,17 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from contracts.answer import AskResult
+from contracts.answer import AskResult, QuestionNotUnderstoodError
 from contracts.db import DbConfig
 from contracts.kpi import ExecutionError
 from contracts.semantic import SemanticModel
 from contracts.validation import ValidationRequest, ValidationState
+from modules import ollama
 from orchestrator.pipeline import build_pipeline, mocked_modules
 from orchestrator.validations import (UnknownTargetError, ValidationStore,
                                       apply_decisions, default_store_path,
                                       make_decision)
+
 
 class AskRequest(BaseModel):
     """Corps de la requête POST /ask."""
@@ -29,6 +31,7 @@ class HealthStatus(BaseModel):
     """Réponse de GET /health."""
     status: str
     mocked_modules: list[str]
+    llm_ready: bool | None      # None : aucun module n'utilise le LLM
 
 
 def refresh_semantic(state) -> ValidationState:
@@ -66,7 +69,10 @@ app.add_middleware(
 @app.get("/health", response_model=HealthStatus)
 def health() -> HealthStatus:
     """Vérifie que l'API tourne et indique les modules simulés."""
-    return HealthStatus(status="ok", mocked_modules=sorted(mocked_modules()))
+    mocked = mocked_modules()
+    uses_llm = not {"semantic", "nl2script"} <= mocked
+    return HealthStatus(status="ok", mocked_modules=sorted(mocked),
+                        llm_ready=ollama.is_ready() if uses_llm else None)
 
 
 @app.get("/semantic", response_model=SemanticModel)
@@ -120,5 +126,7 @@ def ask(body: AskRequest, request: Request) -> AskResult:
     state = request.app.state
     try:
         return state.pipeline.ask(body.question, state.semantic, state.config)
+    except QuestionNotUnderstoodError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     except ExecutionError as exc:
         raise HTTPException(status_code=502, detail=str(exc))

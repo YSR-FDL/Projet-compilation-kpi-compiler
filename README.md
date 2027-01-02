@@ -14,7 +14,7 @@ L'utilisateur n'a besoin de connaître ni SQL ni la structure de la base.
 Question en français
       │  nl2script (LLM local)
       ▼
-Script DSL            COMPUTE SUM(EMP.SAL) AS masse_salariale GROUP BY DEPT.DNAME
+Script DSL            AFFICHER TOTAL(EMP[SAL]) APPELÉ masse_salariale REGROUPE_PAR DEPT[DNAME]
       │  compiler (lexical → syntaxique → sémantique → génération)
       ▼
 Requête SQL           SELECT d.DNAME, SUM(e.SAL) ... JOIN ... GROUP BY ...

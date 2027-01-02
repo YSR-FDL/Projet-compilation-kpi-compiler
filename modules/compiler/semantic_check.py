@@ -18,7 +18,7 @@ from typing import Any, Iterator
 
 from contracts.compile import CompileMessage, CompilePhase, Severity
 from contracts.schema import NUMERIC_TYPES, Column, NormalizedType, SchemaMetadata, Table
-from contracts.semantic import SemanticModel
+from contracts.semantic import ColumnRole, SemanticModel
 
 from modules.compiler.jointures import JointureError, arbre_de_jointure
 
@@ -288,12 +288,26 @@ class SemanticChecker:
                             f"{fonction}({argument['table']}[{col.name}]) est impossible : la "
                             f"colonne {col.name!r} n'est pas numérique (type {col.normalized_type.value})."
                         )
+            if fonction in ("TOTAL", "MOYENNE"):
+                self._avertir_si_pas_mesure(fonction, argument["table"], colonnes)
             return colonnes
 
         type_argument = self._verifier_arithmetique(argument)
         if fonction in FONCTIONS_NUMERIQUES and type_argument and type_argument not in NUMERIC_TYPES:
             self._erreur(f"{fonction} exige une expression numérique.")
         return []
+
+    def _avertir_si_pas_mesure(self, fonction: str, table: str, colonnes: list[Column]) -> None:
+        """Additionner des numéros est possible en SQL, mais n'a pas de sens métier."""
+        table_sem = self.sem.get_table(table)
+        for col in colonnes:
+            col_sem = table_sem.get_column(col.name) if table_sem else None
+            if col.is_numeric and col_sem and col_sem.role in (ColumnRole.IDENTIFIER,
+                                                               ColumnRole.DIMENSION):
+                self._avertissement(
+                    f"{fonction}({table}[{col.name}]) : cette colonne est un code ou un "
+                    f"identifiant, pas une mesure. Le résultat n'a sans doute pas de sens."
+                )
 
     def _verifier_expression_agregee(
         self, noeud: Any, requete: dict[str, Any], profondeur: int,

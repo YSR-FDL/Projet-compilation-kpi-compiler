@@ -337,6 +337,9 @@ export default function App() {
             setHealthFailed(true);
           }
         }
+        // L'ancien graphique ne répond pas à cette question.
+        setActiveResult(null);
+        setActiveEntryId(null);
         setAskError(message);
       } finally {
         setAskLoading(false);
@@ -441,9 +444,10 @@ export default function App() {
       return "checking";
     }
     if (health) {
-      return Array.isArray(health.mocked_modules) && health.mocked_modules.length > 0
-        ? "mocked"
-        : "online";
+      if (health.mocked_modules.length > 0) {
+        return "mocked";
+      }
+      return health.llm_ready === false ? "no-llm" : "online";
     }
     return "offline";
   }, [health, healthChecking]);

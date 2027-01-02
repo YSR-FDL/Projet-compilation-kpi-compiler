@@ -37,6 +37,12 @@ def test_parser_tolere_une_reponse_invalide():
     assert columns["SAL"]["role"] is None
 
 
+def test_parser_retrouve_le_nom_de_colonne():
+    columns = parse_columns({"columns": [{"column": "dept.dname", "meaning": "a"},
+                                         {"column": "loc : VARCHAR(13)", "meaning": "b"}]})
+    assert list(columns) == ["DNAME", "LOC"]
+
+
 def test_roles_evidents():
     assert check("empno", ColumnRole.IDENTIFIER) == (ColumnRole.IDENTIFIER, 0.9)
     assert check("sal", ColumnRole.MEASURE) == (ColumnRole.MEASURE, 0.9)

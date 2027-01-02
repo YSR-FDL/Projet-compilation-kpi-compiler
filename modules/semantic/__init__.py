@@ -28,6 +28,8 @@ def _enrich_table(table: Table) -> TableSemantics:
         role, confidence = check_role(table, column, found.get("role"))
         meaning = found.get("meaning")
         if not meaning:
+            log.warning("%s.%s non annotée. Colonnes reçues du LLM : %s",
+                        table.name, column.name, sorted(annotations))
             meaning, confidence = column.comment or column.name, 0.3
         columns.append(ColumnSemantics(
             column=column.name, role=role, confidence=confidence,

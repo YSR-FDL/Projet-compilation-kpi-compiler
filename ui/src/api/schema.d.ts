@@ -257,6 +257,8 @@ export interface components {
             status: string;
             /** Mocked Modules */
             mocked_modules: string[];
+            /** Llm Ready */
+            llm_ready: boolean | null;
         };
         /** KpiResult */
         KpiResult: {

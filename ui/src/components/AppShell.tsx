@@ -18,7 +18,7 @@ import Icon, { type IconName } from "./Icon";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { ThemeMode, ViewId } from "../types/ui";
 
-export type ApiConnectionStatus = "checking" | "online" | "mocked" | "offline";
+export type ApiConnectionStatus = "checking" | "online" | "mocked" | "no-llm" | "offline";
 
 export interface AppShellProps {
   activeView: ViewId;
@@ -172,6 +172,13 @@ export default function AppShell({
             mockedModules.length > 0
               ? `Modules simulés : ${mockedModules.join(", ")}. Actualiser l'état de l'API`
               : "API en mode aperçu. Actualiser l'état de l'API",
+        };
+      case "no-llm":
+        return {
+          dotClass: "status-dot is-warning",
+          label: "LLM hors ligne",
+          title:
+            "Ollama ne répond pas ou le modèle n'est pas installé : questions simples uniquement. Actualiser l'état",
         };
       case "offline":
         return {
